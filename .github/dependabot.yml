@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      # coverage-v8 peers on the exact vitest version, so they must move together
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+  - package-ecosystem: "npm"
+    directory: "/test-example-app"
+    schedule:
+      interval: "weekly"
+  # "/" covers .github/workflows. The glob covers composite actions under
+  # .github/actions, which pin versioned actions Dependabot would otherwise miss.
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: "weekly"
