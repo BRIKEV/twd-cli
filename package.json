@@ -43,8 +43,8 @@
     "node": ">=18.0.0"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^4.1.10",
+    "@vitest/coverage-v8": "^5.1.2",
     "conventional-changelog": "^8.1.0",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.2"
   }
 }
