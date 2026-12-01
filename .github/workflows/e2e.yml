@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# checkout needs contents: read. The PR comment needs pull-requests: write.
+# Shard upload and download use the Actions runtime token (same run, no
+# github-token input) and the caches use cache-mode, so no actions scope is
+# required. A permissions key sets every scope it does not name to none.
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
@@ -90,8 +98,15 @@ jobs:
           cat .twd/contract-report.md
 
       - name: Post contract report to PR
-        # A fork PR gets a read-only token, so commenting would fail the job.
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        # Fork PRs get a read-only token, and so does Dependabot: its token
+        # stays read-only no matter what the permissions above grant, so that
+        # actor is skipped. continue-on-error keeps any other comment failure
+        # from turning a green run red.
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]'
+        continue-on-error: true
         working-directory: test-example-app
         env:
           GH_TOKEN: ${{ github.token }}
