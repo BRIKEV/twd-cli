@@ -251,10 +251,16 @@ show the same two numbers:
 ```
 
 `App ready` is the time from the first navigation until the TWD sidebar
-appeared, and `Tests` is the rest. In `run.json` it is `run.appReadyMs` next to
-`run.durationMs`. A merged sharded report keeps it per shard, under
-`shards[].appReadyMs`, and shows only the total duration. Under `--repeat` it
-includes every reload.
+appeared, and `Tests` is the rest. In `run.json` they are `run.appReadyMs` and
+`run.testsMs`, next to `run.durationMs`. A merged sharded report keeps the first
+per shard, under `shards[].appReadyMs`, and shows only the total duration. Under
+`--repeat` it includes every reload.
+
+Each test row in `run.json` also has `durationMs`, the time that test took with
+its hooks and every attempt, and `index.html` shows it in the all-tests list.
+Compare it between a local run and CI, or between a test run alone and in the
+full suite, to find the tests that slow down. Skipped tests have no duration,
+and neither do the rows of a `--repeat` run.
 
 Print a saved report to stdout, useful for a CI job summary:
 

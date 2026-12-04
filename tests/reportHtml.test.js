@@ -16,6 +16,17 @@ describe('renderHtml', () => {
     expect(html).toContain('12.4s (app ready 5.0s, tests 7.4s) · http://localhost:5173');
   });
 
+  it('shows how long each test took in the all-tests list', () => {
+    const html = renderHtml(report({ tests: [
+      { id: 't1', status: 'pass', durationMs: 840 },
+      { id: 't2', status: 'pass', durationMs: 2_340 },
+      { id: 't3', status: 'skip' },
+    ] }));
+    expect(html).toContain('Invoices &gt; shows empty state <span class="muted">840ms</span>');
+    expect(html).toContain('Invoices &gt; loads <span class="muted">2.3s</span>');
+    expect(html).toContain('Invoices &gt; matches layout</li>');
+  });
+
   it('is one self-contained document', () => {
     const html = renderHtml(report());
     expect(html.startsWith('<!doctype html>')).toBe(true);

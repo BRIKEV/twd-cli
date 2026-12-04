@@ -87,10 +87,16 @@ function item(entry, images) {
     + `<pre>${esc(errors)}</pre><div class="chips"><span class="chip">${esc(entry.spec)} · error mode</span>${usedBy}</div></div>`;
 }
 
+function testDuration(test) {
+  if (typeof test.durationMs !== 'number') return '';
+  const text = test.durationMs < 1000 ? `${test.durationMs}ms` : `${(test.durationMs / 1000).toFixed(1)}s`;
+  return ` <span class="muted">${esc(text)}</span>`;
+}
+
 function allTests(report) {
   const rows = [...report.tests]
     .sort((a, b) => (a.index ?? Infinity) - (b.index ?? Infinity))
-    .map((t) => `<li><span class="${t.status}">${ICON[t.status] ?? '?'}</span>${esc(t.path ?? t.id)}</li>`);
+    .map((t) => `<li><span class="${t.status}">${ICON[t.status] ?? '?'}</span>${esc(t.path ?? t.id)}${testDuration(t)}</li>`);
   return `<details><summary>All tests (${report.tests.length})</summary><ul class="rows">${rows.join('')}</ul></details>`;
 }
 
