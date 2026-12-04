@@ -241,6 +241,21 @@ An AI agent or script should read `run.json` rather than parse console output:
 `outcome` (`"passed"`, `"failed"`, or `"interrupted"`), `summary` (pass/fail/skip
 counts), and `tests[].error` for what broke.
 
+The run duration is split in two, so a slow dev server is not read as slow
+tests. The console prints it under `Duration`, and `summary.md` and `index.html`
+show the same two numbers:
+
+```
+  Duration: 41.7s
+  App ready: 20.3s | Tests: 21.4s
+```
+
+`App ready` is the time from the first navigation until the TWD sidebar
+appeared, and `Tests` is the rest. In `run.json` it is `run.appReadyMs` next to
+`run.durationMs`. A merged sharded report keeps it per shard, under
+`shards[].appReadyMs`, and shows only the total duration. Under `--repeat` it
+includes every reload.
+
 Print a saved report to stdout, useful for a CI job summary:
 
 ```bash

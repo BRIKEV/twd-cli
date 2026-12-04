@@ -25,6 +25,13 @@ describe('renderMarkdown', () => {
     expect(md).toMatch(/^### ❌ TWD: 2 tests failed, 1 contract error$/m);
   });
 
+  it('adds app ready and tests columns when the report has the split', () => {
+    expect(renderMarkdown(report())).not.toContain('App ready');
+    const md = renderMarkdown(report({ appReadyMs: 5_000 }));
+    expect(md).toContain('| Passed | Failed | Skipped | Duration | App ready | Tests |');
+    expect(md).toContain('| 3 | 0 | 0 | 12.4s | 5.0s | 7.4s |');
+  });
+
   it('adds a contracts column only when contracts are configured', () => {
     expect(renderMarkdown(report())).not.toContain('Contracts');
     const md = renderMarkdown(report({ contracts: { results: [contractResult()] } }));

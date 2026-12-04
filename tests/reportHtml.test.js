@@ -10,6 +10,12 @@ describe('renderHtml', () => {
     expect(html).toContain('<span class="chip">mobile</span>');
   });
 
+  it('shows the app ready and tests split next to the duration', () => {
+    expect(renderHtml(report())).not.toContain('app ready');
+    const html = renderHtml(report({ appReadyMs: 5_000 }));
+    expect(html).toContain('12.4s (app ready 5.0s, tests 7.4s) · http://localhost:5173');
+  });
+
   it('is one self-contained document', () => {
     const html = renderHtml(report());
     expect(html.startsWith('<!doctype html>')).toBe(true);

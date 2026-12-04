@@ -48,7 +48,10 @@ function verdict(report) {
   if (summary.notRun) stats.push(`<span><b>${esc(summary.notRun)}</b> not run</span>`);
   if (run.repeat > 1) stats.push(`<span><b>${esc(run.repeat)}</b>×</span>`);
   if (report.contracts.configured) stats.push(`<span><b>${esc(summary.contracts.errors)}</b> contract errors</span>`);
-  stats.push(`<span class="muted">${esc((run.durationMs / 1000).toFixed(1))}s · ${esc(run.url)} · ${esc(run.startedAt)}</span>`);
+  const split = typeof run.appReadyMs === 'number'
+    ? ` (app ready ${esc((run.appReadyMs / 1000).toFixed(1))}s, tests ${esc((Math.max(0, run.durationMs - run.appReadyMs) / 1000).toFixed(1))}s)`
+    : '';
+  stats.push(`<span class="muted">${esc((run.durationMs / 1000).toFixed(1))}s${split} · ${esc(run.url)} · ${esc(run.startedAt)}</span>`);
   return `<div class="verdict"><span class="badge ${esc(outcome)}">${esc(String(outcome).toUpperCase())}</span><div class="stats">${stats.join('')}</div></div>`;
 }
 

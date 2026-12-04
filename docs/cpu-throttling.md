@@ -20,6 +20,7 @@ CPU throttling: 6x (the browser runs 6 times slower; the dev server does not).
 --- Run complete ---
   Passed: 71 | Failed: 0 | Skipped: 0
   Duration: 0.9s
+  App ready: 0.2s | Tests: 0.7s
   CPU throttle: 6x
 ```
 

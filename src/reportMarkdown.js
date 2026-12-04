@@ -45,6 +45,13 @@ function table(report) {
   }
   cols.push('Duration');
   cells.push(`${(run.durationMs / 1000).toFixed(1)}s`);
+  if (typeof run.appReadyMs === 'number') {
+    cols.push('App ready', 'Tests');
+    cells.push(
+      `${(run.appReadyMs / 1000).toFixed(1)}s`,
+      `${(Math.max(0, run.durationMs - run.appReadyMs) / 1000).toFixed(1)}s`,
+    );
+  }
   return [`| ${cols.join(' | ')} |`, `|${cols.map(() => '---').join('|')}|`, `| ${cells.join(' | ')} |`];
 }
 
