@@ -43,6 +43,33 @@ describe('formatRunComplete', () => {
     );
   });
 
+  it('splits the duration into app ready and tests on a line of its own', () => {
+    const block = formatRunComplete({
+      testStatus: [{ id: 't1', status: 'pass' }],
+      handlers,
+      durationMs: 41_700,
+      appReadyMs: 20_300,
+    });
+    expect(block).toBe(
+      '--- Run complete ---\n' +
+      '  Passed: 1 | Failed: 0 | Skipped: 0\n' +
+      '  Duration: 41.7s\n' +
+      '  App ready: 20.3s | Tests: 21.4s'
+    );
+  });
+
+  it('leaves the split out of a merged block', () => {
+    const block = formatRunComplete({
+      testStatus: [{ id: 't1', status: 'pass' }],
+      handlers,
+      durationMs: 10_000,
+      appReadyMs: 2_000,
+      computeMs: 18_000,
+      shards: [{ index: 1, executed: 1, failed: 0 }, { index: 2, executed: 0, failed: 0 }],
+    });
+    expect(block).not.toContain('App ready');
+  });
+
   // A merged report keeps only the first shard's handlers, and twd-js ids are
   // random per page load, so a later shard's failure cannot be resolved from
   // them — it used to print as a raw id in the merged summary. Each entry now

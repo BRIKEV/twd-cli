@@ -137,6 +137,8 @@ export async function runTests(options = {}) {
   let browser;
   let config;
   let startedAt = null;
+  // Time spent loading the app, --repeat reloads included. null until ready.
+  let appReadyMs = null;
   let partialStatus = [];
   let partialHandlers = [];
   let recorder = null;
@@ -197,6 +199,7 @@ export async function runTests(options = {}) {
         shard: shard ?? SINGLE_SHARD,
         startedAt: startedAt ?? Date.now(),
         endedAt: Date.now(),
+        appReadyMs,
         allTestIds,
         filteredIds,
         filters: testFilters,
@@ -390,6 +393,7 @@ export async function runTests(options = {}) {
 
     // Wait for the selector to be available
     await page.waitForSelector('#twd-sidebar-root', { timeout: config.timeout });
+    appReadyMs = Date.now() - startedAt;
 
     if (recording) {
       await applyRecordingFraming(page, record);
@@ -697,8 +701,10 @@ export async function runTests(options = {}) {
       for (let round = 1; round <= repeatCount && !stoppedEarly; round++) {
         if (round > 1) {
           console.log(`Repeat ${round}/${repeatCount}: reloading ${config.url} ...`);
+          const reloadStartedAt = Date.now();
           await page.goto(config.url, { timeout: config.navigationTimeout });
           await page.waitForSelector('#twd-sidebar-root', { timeout: config.timeout });
+          appReadyMs += Date.now() - reloadStartedAt;
           const registryNow = toRegistry(await page.evaluate(readRegisteredHandlers));
           handlersNow = registryNow.handlers;
           partialHandlers = handlersNow;
@@ -951,6 +957,7 @@ export async function runTests(options = {}) {
       testStatus,
       handlers,
       durationMs,
+      appReadyMs,
       notRun,
       stoppedEarly,
       maxFailures: config.maxFailures,
@@ -974,6 +981,7 @@ export async function runTests(options = {}) {
         testStatus: partialStatus,
         handlers: partialHandlers,
         durationMs,
+        appReadyMs,
         reportPath,
         cpuThrottle: throttleRate,
         repeat: repeating ? repeatCount : null,

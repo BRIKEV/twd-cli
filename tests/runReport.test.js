@@ -86,6 +86,18 @@ describe('buildRunReport', () => {
     expect(shard.endedAt).toBe(new Date(4_500).toISOString());
   });
 
+  it('stores appReadyMs on the shard and on the run header of a single run', () => {
+    const report = build({ appReadyMs: 1_200 });
+    expect(report.shards[0].appReadyMs).toBe(1_200);
+    expect(report.run.appReadyMs).toBe(1_200);
+  });
+
+  it('omits appReadyMs when the app never became ready', () => {
+    const report = build();
+    expect(report.shards[0]).not.toHaveProperty('appReadyMs');
+    expect(report.run).not.toHaveProperty('appReadyMs');
+  });
+
   it('counts this shard\'s failures', () => {
     const report = build({
       tests: [

@@ -80,6 +80,17 @@ describe('mergeRunReports', () => {
     expect(merged.discovery).toEqual({ totalTests: 3, fingerprint: FINGERPRINT });
   });
 
+  it('keeps appReadyMs per shard and drops the run-level one', () => {
+    const a = makeReport(1);
+    const b = makeReport(2);
+    a.run.appReadyMs = 4_000;
+    a.shards[0].appReadyMs = 4_000;
+    b.shards[0].appReadyMs = 6_000;
+    const merged = mergeRunReports([a, b]);
+    expect(merged.shards.map((s) => s.appReadyMs)).toEqual([4_000, 6_000]);
+    expect(merged.run).not.toHaveProperty('appReadyMs');
+  });
+
   it('finalizes the merged report', () => {
     const merged = mergeRunReports([makeReport(1), makeReport(2)]);
     expect(merged.summary).toMatchObject({ passed: expect.any(Number), failed: expect.any(Number) });

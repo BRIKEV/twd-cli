@@ -178,6 +178,29 @@ describe("runTests", () => {
     expect(page.goto).toHaveBeenCalledWith('http://localhost:5173', { timeout: 90000 });
   });
 
+  it("reports the time until the app was ready apart from the tests", async () => {
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const page = createMockPage({
+      handlers: [{ id: 't', name: 'loads', type: 'test' }],
+      testStatus: [{ id: 't', status: 'pass' }],
+    });
+    page.goto = vi.fn(async () => { now += 20_000; });
+    page.waitForSelector = vi.fn(async () => { now += 300; });
+    const runChunk = page.evaluate;
+    page.evaluate = vi.fn(async (...args) => {
+      if (args.length > 1) now += 21_400;
+      return runChunk(...args);
+    });
+    vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+
+    await runTests();
+    clock.mockRestore();
+
+    const block = consoleSpy.mock.calls.map((c) => String(c[0])).find((l) => l.startsWith('--- Run complete ---'));
+    expect(block).toContain('  Duration: 41.7s\n  App ready: 20.3s | Tests: 21.4s');
+  });
+
   it("should print a navigationTimeout hint when the first load times out", async () => {
     const page = createMockPage({ handlers: [], testStatus: [] });
     const navError = new Error('Navigation timeout of 30000 ms exceeded');
@@ -2821,6 +2844,25 @@ describe('runTests --repeat', () => {
     });
     const files = vi.mocked(fs.writeFileSync).mock.calls.map(([f]) => String(f));
     expect(files.some((f) => f.includes('.nyc_output'))).toBe(false);
+  });
+
+  it('counts every reload as app-ready time', async () => {
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const page = createMockPage();
+    page.goto = vi.fn(async () => { now += 2_000; });
+    page.evaluate = vi.fn(async (_fn, _retryCount, ids) => {
+      if (ids === undefined) return [{ id: 't', name: 'stable', type: 'test' }];
+      now += 500;
+      return [{ id: 't', status: 'pass' }];
+    });
+    vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+
+    await runTests({ repeat: 3 });
+    clock.mockRestore();
+
+    expect(completeBlock()).toContain('  Duration: 7.5s\n  App ready: 6.0s | Tests: 1.5s');
+    expect(writtenReport().run.appReadyMs).toBe(6_000);
   });
 
   it('exits 0 when every round passed', async () => {
