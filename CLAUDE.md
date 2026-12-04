@@ -36,9 +36,11 @@ The numeric guards on the two recording flags differ **on purpose**, so do not h
 
 **`src/usage.js`**: `globalUsage()`, `runUsage()`, `mergeUsage()` — one template string each, a shared header that states the two value forms once. Deliberately no formatting library. The blocks are read by agents pasting `--help` into a prompt as much as by people, so every flag is on its own line with its default.
 
-**`src/config.js`**: `loadConfig()` reads `twd.config.json` from `process.cwd()`, merges it with defaults (url, timeout, coverage, coverageDir, nycOutputDir, headless, puppeteerArgs, retryCount, protocolTimeout, maxFailures, chunkSize, cpuThrottle, record), and returns the merged config. Falls back to defaults if the file is missing or unparseable.
+**`src/config.js`**: `loadConfig()` reads `twd.config.json` from `process.cwd()`, merges it with defaults (url, timeout, navigationTimeout, coverage, coverageDir, nycOutputDir, headless, puppeteerArgs, retryCount, protocolTimeout, maxFailures, chunkSize, cpuThrottle, record), and returns the merged config. Falls back to defaults if the file is missing or unparseable.
 
 `--changed-since` deliberately makes a zero-match run exit **0**: it is a query, and an empty result is a normal CI outcome. `--test` keeps its exit 1, because a filter you typed is an assertion and a typo must not look like a pass. For the same reason the "matched no tests" warning is raised only for filters the user actually typed — a computed title matching nothing is unactionable noise.
+
+`navigationTimeout` (default `30000`, Puppeteer's own default) is passed to both `page.goto` calls, the first load and each `--repeat` reload. It is separate from `timeout` on purpose: `timeout` defaults to 10 s and only covers the `#twd-sidebar-root` wait, so reusing it would have shortened the navigation limit for apps that load in 10 to 30 s. `0` disables it. A navigation timeout gets its own diagnostic in `src/diagnostics.js` naming this key.
 
 `protocolTimeout` (default `300000`, 5 min) is passed to `puppeteer.launch` and bounds each chunk's CDP call. `maxFailures` (default `10`) stops the run after that many cumulative test failures; set to `0` to disable. `chunkSize` (default `10`) controls how many tests run per browser call.
 

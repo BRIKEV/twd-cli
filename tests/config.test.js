@@ -26,6 +26,7 @@ describe('loadConfig', () => {
     expect(config).toEqual({
       url: 'http://localhost:5173',
       timeout: 10000,
+      navigationTimeout: 30000,
       coverage: true,
       coverageDir: './coverage',
       nycOutputDir: './.nyc_output',
@@ -58,6 +59,7 @@ describe('loadConfig', () => {
     expect(config).toEqual({
       url: 'http://localhost:3000',
       timeout: 10000,
+      navigationTimeout: 30000,
       coverage: false,
       coverageDir: './coverage',
       nycOutputDir: './.nyc_output',
@@ -83,6 +85,7 @@ describe('loadConfig', () => {
     const userConfig = {
       url: 'http://localhost:8080',
       timeout: 20000,
+      navigationTimeout: 90000,
       coverage: false,
       coverageDir: './custom-coverage',
       nycOutputDir: './custom-nyc',
@@ -120,6 +123,7 @@ describe('loadConfig', () => {
     expect(config).toEqual({
       url: 'http://localhost:5173',
       timeout: 10000,
+      navigationTimeout: 30000,
       coverage: true,
       coverageDir: './coverage',
       nycOutputDir: './.nyc_output',
@@ -164,6 +168,16 @@ describe('loadConfig', () => {
     vi.mocked(fs.existsSync).mockReturnValue(true);
     vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ protocolTimeout: 0 }));
     expect(loadConfig().protocolTimeout).toBe(0);
+  });
+
+  it('should default navigationTimeout to 30000 and allow user override', () => {
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    expect(loadConfig().navigationTimeout).toBe(30000);
+
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ navigationTimeout: 90000 }));
+    expect(loadConfig().navigationTimeout).toBe(90000);
+    expect(loadConfig().timeout).toBe(10000);
   });
 
   it('should handle partial user config correctly', () => {

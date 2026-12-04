@@ -386,7 +386,7 @@ export async function runTests(options = {}) {
     // Navigate to your development server
     startedAt = Date.now();
     console.log(`Navigating to ${config.url} ...`);
-    await page.goto(config.url);
+    await page.goto(config.url, { timeout: config.navigationTimeout });
 
     // Wait for the selector to be available
     await page.waitForSelector('#twd-sidebar-root', { timeout: config.timeout });
@@ -697,7 +697,7 @@ export async function runTests(options = {}) {
       for (let round = 1; round <= repeatCount && !stoppedEarly; round++) {
         if (round > 1) {
           console.log(`Repeat ${round}/${repeatCount}: reloading ${config.url} ...`);
-          await page.goto(config.url);
+          await page.goto(config.url, { timeout: config.navigationTimeout });
           await page.waitForSelector('#twd-sidebar-root', { timeout: config.timeout });
           const registryNow = toRegistry(await page.evaluate(readRegisteredHandlers));
           handlersNow = registryNow.handlers;

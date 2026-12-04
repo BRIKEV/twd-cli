@@ -165,6 +165,38 @@ describe("runTests", () => {
     );
   });
 
+  it("should pass navigationTimeout to page.goto", async () => {
+    const page = createMockPage({ handlers: [], testStatus: [] });
+    vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+    vi.mocked(loadConfig).mockReturnValue({
+      ...defaultMockConfig,
+      navigationTimeout: 90000,
+    });
+
+    await runTests();
+
+    expect(page.goto).toHaveBeenCalledWith('http://localhost:5173', { timeout: 90000 });
+  });
+
+  it("should print a navigationTimeout hint when the first load times out", async () => {
+    const page = createMockPage({ handlers: [], testStatus: [] });
+    const navError = new Error('Navigation timeout of 30000 ms exceeded');
+    navError.name = 'TimeoutError';
+    page.goto = vi.fn().mockRejectedValue(navError);
+    vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+    vi.mocked(loadConfig).mockReturnValue({
+      ...defaultMockConfig,
+      navigationTimeout: 30000,
+    });
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(runTests()).rejects.toThrow('Navigation timeout');
+
+    const errors = errorSpy.mock.calls.map((c) => String(c[0]));
+    expect(errors.some((e) => e.includes('"navigationTimeout"'))).toBe(true);
+    errorSpy.mockRestore();
+  });
+
   it("should print a protocolTimeout hint when the run aborts on timeout", async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const page = createMockPage({});
@@ -2803,11 +2835,14 @@ describe('runTests --repeat', () => {
       return [{ id: 't', status: 'pass' }];
     });
     vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+    vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, navigationTimeout: 45000 });
 
     const failed = await runTests({ repeat: 3 });
 
     expect(failed).toBe(false);
     expect(page.goto).toHaveBeenCalledTimes(3);
+    // Reloads get the same limit as the first load.
+    expect(page.goto).toHaveBeenLastCalledWith('http://localhost:5173', { timeout: 45000 });
     expect(enumerated).toBe(3);
     expect(completeBlock()).toContain('Passed: 1 | Failed: 0 | Skipped: 0');
     expect(completeBlock()).not.toContain('Flaky');

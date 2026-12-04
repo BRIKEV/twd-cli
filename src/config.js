@@ -64,6 +64,7 @@ export const REPORT_FORMATS = ['html', 'markdown'];
 const DEFAULT_CONFIG = {
   url: 'http://localhost:5173',
   timeout: 10000,
+  navigationTimeout: 30000,
   coverage: true,
   coverageDir: './coverage',
   nycOutputDir: './.nyc_output',
