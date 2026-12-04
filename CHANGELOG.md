@@ -1,3 +1,20 @@
+## <small>1.13.0 (2026-12-04)</small>
+
+* feat(run): `"navigationTimeout"` in `twd.config.json` sets the limit for the page load, and for each reload under `--repeat`. It was fixed at Puppeteer's 30s, so a cold dev server on a slow CI runner could fail the run before any test started, with no way to raise it. The default stays `30000` and `0` means no timeout. It is a limit, not a wait: a page that loads in 2s still takes 2s (#64, #66)
+* feat(run): a navigation timeout prints a hint that names `navigationTimeout`, instead of the bare `Navigation timeout of 30000 ms exceeded` (#66)
+* feat(run): the run-complete block splits the duration in two on a new line under `Duration`, `App ready: 20.3s | Tests: 21.4s`, so a slow dev server is not read as slow tests. `App ready` is the time from the first navigation until the TWD sidebar appeared, plus every reload under `--repeat` (#67)
+* feat(report): `run.json` adds `run.appReadyMs` and `run.testsMs` next to `run.durationMs`, still on schema v3. `summary.md` gains `App ready` and `Tests` columns and `index.html` shows both next to the duration (#67, #68)
+* feat(report): each test in `run.json` has `durationMs`, the time it took with its hooks and every attempt, and `index.html` shows it in the all-tests list. Compare it between a local run and CI to find the tests that slow down (#68)
+* chore(deps): puppeteer 25.10.0 to 25.19.0 (#59)
+* note: a merged sharded report keeps the startup time per shard, under `shards[].appReadyMs`, and shows only the total duration. Skipped tests and the rows of a `--repeat` run have no `durationMs`
+
+Nothing here changes an existing run. `navigationTimeout` defaults to the limit
+that was already in place, the `Duration` line is unchanged, and the report
+fields are additions. The one visible difference is the extra `App ready` line
+in the console and the two extra columns in `summary.md`.
+
+The action's `cli-version` default moves to 1.13.0.
+
 ## <small>1.12.0 (2026-11-21)</small>
 
 * feat(run): an app that declares viewports in twd-js runs every one of them in a single `twd-cli run`. The tests in scope at the configured size run first, then the page is resized once per remaining viewport and that viewport's tests run. Each test runs exactly once and there is no reload, so test ids, `merge`, shards and the summary keep working as before (#46, BRIKEV/twd#444)
