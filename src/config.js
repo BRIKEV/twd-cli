@@ -64,7 +64,6 @@ export const REPORT_FORMATS = ['html', 'markdown'];
 const DEFAULT_CONFIG = {
   url: 'http://localhost:5173',
   timeout: 10000,
-  // Bounds each page.goto. `timeout` only covers the sidebar wait after it.
   navigationTimeout: 30000,
   coverage: true,
   coverageDir: './coverage',
