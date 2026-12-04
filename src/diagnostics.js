@@ -28,6 +28,14 @@ export function explainError(error, config = {}) {
     );
   }
 
+  if (error.name === 'TimeoutError' && /Navigation timeout/i.test(message)) {
+    return (
+      `${config.url} did not finish loading within ${config.navigationTimeout}ms.\n` +
+      'The dev server answered, so it is up but slow, which is common on a cold start in CI.\n' +
+      'Raise "navigationTimeout" in twd.config.json (0 = no timeout).'
+    );
+  }
+
   if (isProtocolTimeout(error)) {
     return (
       'A single chunk of tests exceeded Puppeteer\'s protocolTimeout — usually one very\n' +

@@ -40,6 +40,15 @@ describe('explainError', () => {
     expect(explainError(err, config)).toBeNull();
   });
 
+  it('explains a navigation timeout with the configured limit', () => {
+    const err = new Error('Navigation timeout of 30000 ms exceeded');
+    err.name = 'TimeoutError';
+    const msg = explainError(err, { ...config, navigationTimeout: 30000 });
+    expect(msg).toContain('http://localhost:5173 did not finish loading within 30000ms');
+    expect(msg).toContain('Raise "navigationTimeout" in twd.config.json');
+    expect(msg).not.toContain('"timeout" in twd.config.json');
+  });
+
   it('explains protocol timeouts', () => {
     const err = new Error('Runtime.callFunctionOn timed out.');
     err.name = 'ProtocolError';
