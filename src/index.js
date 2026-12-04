@@ -656,13 +656,19 @@ export async function runTests(options = {}) {
     const runChunk = (ids, attemptCount) => page.evaluate(async (retryCount, chunkIds) => {
       const TestRunner = window.__testRunner;
       const testStatus = [];
+      // Hooks and every attempt included. Skipped tests never start.
+      const startedAt = new Map();
+      const elapsed = (test) => (startedAt.has(test.id)
+        ? Math.round(performance.now() - startedAt.get(test.id))
+        : undefined);
       const runner = new TestRunner({
         onStart: (test) => {
           test.status = "running";
+          startedAt.set(test.id, performance.now());
         },
         onPass: (test, retryAttempt) => {
           test.status = "done";
-          const entry = { id: test.id, status: "pass" };
+          const entry = { id: test.id, status: "pass", durationMs: elapsed(test) };
           if (retryAttempt !== undefined) entry.retryAttempt = retryAttempt;
           testStatus.push(entry);
         },
@@ -676,6 +682,7 @@ export async function runTests(options = {}) {
           testStatus.push({
             id: test.id,
             status: "fail",
+            durationMs: elapsed(test),
             diagnostics: test.diagnostics,
             error: `${err.message} (at ${window.location.href})`,
           });

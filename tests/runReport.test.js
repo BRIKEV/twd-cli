@@ -90,12 +90,19 @@ describe('buildRunReport', () => {
     const report = build({ appReadyMs: 1_200 });
     expect(report.shards[0].appReadyMs).toBe(1_200);
     expect(report.run.appReadyMs).toBe(1_200);
+    expect(report.run.testsMs).toBe(2_300);
+  });
+
+  it('keeps each test\'s durationMs on its row', () => {
+    const report = build({ tests: [{ id: 't1', status: 'pass', durationMs: 840 }] });
+    expect(report.tests[0].durationMs).toBe(840);
   });
 
   it('omits appReadyMs when the app never became ready', () => {
     const report = build();
     expect(report.shards[0]).not.toHaveProperty('appReadyMs');
     expect(report.run).not.toHaveProperty('appReadyMs');
+    expect(report.run).not.toHaveProperty('testsMs');
   });
 
   it('counts this shard\'s failures', () => {

@@ -84,11 +84,13 @@ describe('mergeRunReports', () => {
     const a = makeReport(1);
     const b = makeReport(2);
     a.run.appReadyMs = 4_000;
+    a.run.testsMs = 6_000;
     a.shards[0].appReadyMs = 4_000;
     b.shards[0].appReadyMs = 6_000;
     const merged = mergeRunReports([a, b]);
     expect(merged.shards.map((s) => s.appReadyMs)).toEqual([4_000, 6_000]);
     expect(merged.run).not.toHaveProperty('appReadyMs');
+    expect(merged.run).not.toHaveProperty('testsMs');
   });
 
   it('finalizes the merged report', () => {

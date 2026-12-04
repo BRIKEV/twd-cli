@@ -2387,6 +2387,36 @@ describe("in-page onFail diagnostics hand-off", () => {
     }]);
   });
 
+  it("times each test from onStart to its result", async () => {
+    const handlers = [{ id: 't1', name: 'test1', type: 'test' }];
+    const page = createMockPage({ handlers, testStatus: [] });
+    vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+    await runTests();
+    const [inPageFn, retryCount, chunkIds] = page.evaluate.mock.calls[1];
+
+    let now = 100;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    global.window = {
+      location: { href: 'http://localhost:5173/' },
+      __testRunner: class {
+        constructor(callbacks) { this.callbacks = callbacks; }
+        async runByIds() {
+          this.callbacks.onStart({ id: 'a' });
+          now += 250;
+          this.callbacks.onPass({ id: 'a' });
+          this.callbacks.onStart({ id: 'b' });
+          now += 1200.4;
+          this.callbacks.onFail({ id: 'b' }, new Error('boom'));
+          this.callbacks.onSkip({ id: 'c' });
+        }
+      },
+    };
+
+    const result = await inPageFn(retryCount, chunkIds);
+
+    expect(result.map((r) => r.durationMs)).toEqual([250, 1200, undefined]);
+  });
+
   // twd-js 1.9.0 and earlier hang nothing off the handler. The entry must still
   // be well-formed, and the error text unchanged.
   it("leaves the entry intact when twd-js sends no snapshot", async () => {

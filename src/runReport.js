@@ -192,7 +192,7 @@ export function finalizeReport(report) {
   const ends = report.shards.map((s) => Date.parse(s.endedAt));
   const startedAt = Math.min(...starts);
   const endedAt = Math.max(...ends);
-  const { appReadyMs: _stale, ...runHeader } = report.run;
+  const { appReadyMs: _staleReady, testsMs: _staleTests, ...runHeader } = report.run;
 
   return {
     ...report,
@@ -208,7 +208,10 @@ export function finalizeReport(report) {
       // value per shard and has no run-level one. Re-derived on every call,
       // because merge passes the first shard's run header through here.
       ...(report.shards.length === 1 && typeof report.shards[0].appReadyMs === 'number'
-        ? { appReadyMs: report.shards[0].appReadyMs }
+        ? {
+          appReadyMs: report.shards[0].appReadyMs,
+          testsMs: Math.max(0, endedAt - startedAt - report.shards[0].appReadyMs),
+        }
         : {}),
     },
   };
