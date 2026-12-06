@@ -32,6 +32,12 @@ describe('renderMarkdown', () => {
     expect(md).toContain('| 3 | 0 | 0 | 12.4s | 5.0s | 7.4s |');
   });
 
+  it('adds a warm-up column between app ready and tests when the run warmed up', () => {
+    const md = renderMarkdown(report({ appReadyMs: 5_000, warmupMs: 3_000 }));
+    expect(md).toContain('| Passed | Failed | Skipped | Duration | App ready | Warm-up | Tests |');
+    expect(md).toContain('| 3 | 0 | 0 | 12.4s | 5.0s | 3.0s | 4.4s |');
+  });
+
   it('adds a contracts column only when contracts are configured', () => {
     expect(renderMarkdown(report())).not.toContain('Contracts');
     const md = renderMarkdown(report({ contracts: { results: [contractResult()] } }));

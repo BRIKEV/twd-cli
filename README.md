@@ -179,6 +179,7 @@ Create a `twd.config.json` file in your project root:
   "url": "http://localhost:5173",
   "timeout": 10000,
   "navigationTimeout": 30000,
+  "warmup": false,
   "coverage": true,
   "coverageDir": "./coverage",
   "nycOutputDir": "./.nyc_output",
@@ -198,6 +199,7 @@ Create a `twd.config.json` file in your project root:
 | `url` | string | `"http://localhost:5173"` | The URL of your development server |
 | `timeout` | number | `10000` | How long to wait, in ms, for the TWD sidebar to appear once the page has loaded |
 | `navigationTimeout` | number | `30000` | Upper limit in ms for the page load itself, and for each reload under `--repeat`. It is a ceiling, not a wait: a page that loads in 2s still takes 2s. Raise it (e.g. `90000`) when a cold dev server on a slow CI runner needs longer; `0` means no timeout |
+| `warmup` | boolean | `false` | Load the app's lazy screens before the tests, so a cold dev server compiles them then and not during the first test that visits each one. Needs the `twd()` Vite plugin from a twd-js newer than 1.14.1. See [docs/warmup.md](docs/warmup.md) |
 | `coverage` | boolean | `true` | Enable/disable code coverage collection |
 | `coverageDir` | string | `"./coverage"` | Directory to store coverage reports |
 | `nycOutputDir` | string | `"./.nyc_output"` | Directory for NYC output |

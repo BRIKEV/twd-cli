@@ -93,6 +93,19 @@ describe('buildRunReport', () => {
     expect(report.run.testsMs).toBe(2_300);
   });
 
+  it('stores warmupMs next to appReadyMs and takes it out of testsMs', () => {
+    const report = build({ appReadyMs: 1_200, warmupMs: 800 });
+    expect(report.shards[0].warmupMs).toBe(800);
+    expect(report.run.warmupMs).toBe(800);
+    expect(report.run.testsMs).toBe(1_500);
+  });
+
+  it('omits warmupMs when the run did not warm up', () => {
+    const report = build({ appReadyMs: 1_200 });
+    expect(report.shards[0]).not.toHaveProperty('warmupMs');
+    expect(report.run).not.toHaveProperty('warmupMs');
+  });
+
   it('keeps each test\'s durationMs on its row', () => {
     const report = build({ tests: [{ id: 't1', status: 'pass', durationMs: 840 }] });
     expect(report.tests[0].durationMs).toBe(840);

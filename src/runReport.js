@@ -51,6 +51,7 @@ export function buildRunReport({
   startedAt,
   endedAt,
   appReadyMs = null,
+  warmupMs = null,
   allTestIds,
   filteredIds = null,
   filters = [],
@@ -101,6 +102,7 @@ export function buildRunReport({
         endedAt: new Date(endedAt).toISOString(),
         durationMs: endedAt - startedAt,
         ...(typeof appReadyMs === 'number' ? { appReadyMs } : {}),
+        ...(typeof warmupMs === 'number' ? { warmupMs } : {}),
         executed,
         notRun,
         // Merged reports do not record which shard ran a test, so the per-shard
@@ -192,7 +194,10 @@ export function finalizeReport(report) {
   const ends = report.shards.map((s) => Date.parse(s.endedAt));
   const startedAt = Math.min(...starts);
   const endedAt = Math.max(...ends);
-  const { appReadyMs: _staleReady, testsMs: _staleTests, ...runHeader } = report.run;
+  const { appReadyMs: _staleReady, warmupMs: _staleWarmup, testsMs: _staleTests, ...runHeader } = report.run;
+  const warmupMs = report.shards.length === 1 && typeof report.shards[0].warmupMs === 'number'
+    ? report.shards[0].warmupMs
+    : null;
 
   return {
     ...report,
@@ -210,7 +215,8 @@ export function finalizeReport(report) {
       ...(report.shards.length === 1 && typeof report.shards[0].appReadyMs === 'number'
         ? {
           appReadyMs: report.shards[0].appReadyMs,
-          testsMs: Math.max(0, endedAt - startedAt - report.shards[0].appReadyMs),
+          ...(warmupMs === null ? {} : { warmupMs }),
+          testsMs: Math.max(0, endedAt - startedAt - report.shards[0].appReadyMs - (warmupMs ?? 0)),
         }
         : {}),
     },

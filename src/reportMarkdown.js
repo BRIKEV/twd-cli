@@ -46,11 +46,16 @@ function table(report) {
   cols.push('Duration');
   cells.push(`${(run.durationMs / 1000).toFixed(1)}s`);
   if (typeof run.appReadyMs === 'number') {
-    cols.push('App ready', 'Tests');
-    cells.push(
-      `${(run.appReadyMs / 1000).toFixed(1)}s`,
-      `${(Math.max(0, run.durationMs - run.appReadyMs) / 1000).toFixed(1)}s`,
-    );
+    const warmedUp = typeof run.warmupMs === 'number';
+    const testsMs = Math.max(0, run.durationMs - run.appReadyMs - (warmedUp ? run.warmupMs : 0));
+    cols.push('App ready');
+    cells.push(`${(run.appReadyMs / 1000).toFixed(1)}s`);
+    if (warmedUp) {
+      cols.push('Warm-up');
+      cells.push(`${(run.warmupMs / 1000).toFixed(1)}s`);
+    }
+    cols.push('Tests');
+    cells.push(`${(testsMs / 1000).toFixed(1)}s`);
   }
   return [`| ${cols.join(' | ')} |`, `|${cols.map(() => '---').join('|')}|`, `| ${cells.join(' | ')} |`];
 }
