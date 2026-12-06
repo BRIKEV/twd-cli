@@ -27,6 +27,7 @@ describe('loadConfig', () => {
       url: 'http://localhost:5173',
       timeout: 10000,
       navigationTimeout: 30000,
+      warmup: false,
       coverage: true,
       coverageDir: './coverage',
       nycOutputDir: './.nyc_output',
@@ -60,6 +61,7 @@ describe('loadConfig', () => {
       url: 'http://localhost:3000',
       timeout: 10000,
       navigationTimeout: 30000,
+      warmup: false,
       coverage: false,
       coverageDir: './coverage',
       nycOutputDir: './.nyc_output',
@@ -86,6 +88,7 @@ describe('loadConfig', () => {
       url: 'http://localhost:8080',
       timeout: 20000,
       navigationTimeout: 90000,
+      warmup: false,
       coverage: false,
       coverageDir: './custom-coverage',
       nycOutputDir: './custom-nyc',
@@ -124,6 +127,7 @@ describe('loadConfig', () => {
       url: 'http://localhost:5173',
       timeout: 10000,
       navigationTimeout: 30000,
+      warmup: false,
       coverage: true,
       coverageDir: './coverage',
       nycOutputDir: './.nyc_output',
@@ -178,6 +182,15 @@ describe('loadConfig', () => {
     vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ navigationTimeout: 90000 }));
     expect(loadConfig().navigationTimeout).toBe(90000);
     expect(loadConfig().timeout).toBe(10000);
+  });
+
+  it('should leave warmup off by default and turn it on from the config', () => {
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+    expect(loadConfig().warmup).toBe(false);
+
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({ warmup: true }));
+    expect(loadConfig().warmup).toBe(true);
   });
 
   it('should handle partial user config correctly', () => {

@@ -24,6 +24,7 @@ import {
 } from './reportFiles.js';
 import { clearFailureCaptures, listFailureCaptures } from './snapshotReport.js';
 import { cliVersion } from './version.js';
+import { lazyEntriesUrl, warmUpLazyEntries } from './warmup.js';
 import {
   assertFfmpegCapable,
   createFfmpegLog,
@@ -139,6 +140,8 @@ export async function runTests(options = {}) {
   let startedAt = null;
   // Time spent loading the app, --repeat reloads included. null until ready.
   let appReadyMs = null;
+  // Time spent loading the lazy screens before the tests. null without a warm-up.
+  let warmupMs = null;
   let partialStatus = [];
   let partialHandlers = [];
   let recorder = null;
@@ -200,6 +203,7 @@ export async function runTests(options = {}) {
         startedAt: startedAt ?? Date.now(),
         endedAt: Date.now(),
         appReadyMs,
+        warmupMs,
         allTestIds,
         filteredIds,
         filters: testFilters,
@@ -394,6 +398,37 @@ export async function runTests(options = {}) {
     // Wait for the selector to be available
     await page.waitForSelector('#twd-sidebar-root', { timeout: config.timeout });
     appReadyMs = Date.now() - startedAt;
+
+    if (config.warmup) {
+      const warmupStartedAt = Date.now();
+      console.log('Warming up the lazy screens ...');
+      const warmup = await warmUpLazyEntries({ page, url: config.url });
+      if (!warmup.available) {
+        console.warn(
+          `Warm-up skipped: ${lazyEntriesUrl(config.url)} did not return a list of lazy entries. ` +
+          'It needs the twd() Vite plugin from twd-js 1.15.0 or newer.'
+        );
+      } else if (warmup.entries === 0) {
+        console.log('Warm-up: no lazy entries to load.');
+        warmupMs = Date.now() - warmupStartedAt;
+      } else {
+        // Reload, so the tests start from the page they would have had without
+        // a warm-up: no module already evaluated, and coverage counters at
+        // zero. Only the server keeps what it compiled.
+        await page.goto(config.url, { timeout: config.navigationTimeout });
+        await page.waitForSelector('#twd-sidebar-root', { timeout: config.timeout });
+        warmupMs = Date.now() - warmupStartedAt;
+        const roundWord = warmup.rounds === 1 ? 'round' : 'rounds';
+        console.log(
+          `Warm-up: ${warmup.entries} lazy entries in ${warmup.rounds} ${roundWord} ` +
+          `(${(warmupMs / 1000).toFixed(1)}s)`
+        );
+        for (const { entry, message } of warmup.failed.slice(0, 5)) {
+          console.log(`  could not load ${entry}: ${message}`);
+        }
+        if (warmup.failed.length > 5) console.log(`  ... and ${warmup.failed.length - 5} more`);
+      }
+    }
 
     if (recording) {
       await applyRecordingFraming(page, record);
@@ -965,6 +1000,7 @@ export async function runTests(options = {}) {
       handlers,
       durationMs,
       appReadyMs,
+      warmupMs,
       notRun,
       stoppedEarly,
       maxFailures: config.maxFailures,
@@ -989,6 +1025,7 @@ export async function runTests(options = {}) {
         handlers: partialHandlers,
         durationMs,
         appReadyMs,
+        warmupMs,
         reportPath,
         cpuThrottle: throttleRate,
         repeat: repeating ? repeatCount : null,

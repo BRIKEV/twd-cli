@@ -65,6 +65,9 @@ const DEFAULT_CONFIG = {
   url: 'http://localhost:5173',
   timeout: 10000,
   navigationTimeout: 30000,
+  // Load the app's lazy screens before the tests. Off unless asked for: it
+  // makes a run longer, and only a slow-starting app needs it.
+  warmup: false,
   coverage: true,
   coverageDir: './coverage',
   nycOutputDir: './.nyc_output',

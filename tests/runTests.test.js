@@ -2895,6 +2895,140 @@ describe('runTests --repeat', () => {
     expect(writtenReport().run.appReadyMs).toBe(6_000);
   });
 
+  describe('warm-up', () => {
+    const handlers = [{ id: 't', name: 'stable', type: 'test' }];
+    const lazyEntries = (entries) => ({ ok: true, json: async () => ({ entries }) });
+
+    // Tells the three kinds of page.evaluate apart by their arguments: an
+    // import of a lazy entry, the enumeration of tests, and a chunk run.
+    function createWarmupPage({ onImport = () => {} } = {}) {
+      const page = createMockPage();
+      const imported = [];
+      page.evaluate = vi.fn(async (_fn, first, ids) => {
+        if (typeof first === 'string') {
+          imported.push(first);
+          await onImport(first);
+          return null;
+        }
+        if (ids === undefined) return handlers;
+        return [{ id: 't', status: 'pass' }];
+      });
+      vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+      return { page, imported };
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('does not ask for lazy entries unless warmup is on', async () => {
+      const fetchSpy = vi.fn();
+      vi.stubGlobal('fetch', fetchSpy);
+      const { page, imported } = createWarmupPage();
+
+      await runTests();
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(imported).toEqual([]);
+      expect(page.goto).toHaveBeenCalledTimes(1);
+      expect(completeBlock()).not.toContain('Warm-up');
+      expect(writtenReport().run).not.toHaveProperty('warmupMs');
+    });
+
+    it('loads every lazy entry before the tests, then reloads so the run starts from a clean page', async () => {
+      vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, warmup: true });
+      const responses = [['/src/pages/orders.tsx'], ['/src/pages/orders.tsx', '/src/tabs/notes.tsx']];
+      vi.stubGlobal('fetch', vi.fn(async () => lazyEntries(responses.shift() ?? ['/src/pages/orders.tsx', '/src/tabs/notes.tsx'])));
+      const { page, imported } = createWarmupPage();
+
+      await runTests();
+
+      expect(fetch).toHaveBeenCalledWith('http://localhost:5173/__twd/lazy-entries');
+      expect(imported).toEqual(['/src/pages/orders.tsx', '/src/tabs/notes.tsx']);
+      expect(page.goto).toHaveBeenCalledTimes(2);
+      expect(page.waitForSelector).toHaveBeenCalledTimes(2);
+      // The imports come before the tests are enumerated.
+      const firstEnumeration = page.evaluate.mock.calls.findIndex(([, first]) => first === undefined);
+      const lastImport = page.evaluate.mock.calls.findLastIndex(([, first]) => typeof first === 'string');
+      expect(lastImport).toBeLessThan(firstEnumeration);
+      const logs = logSpy.mock.calls.map((c) => String(c[0]));
+      expect(logs.some((l) => l.includes('Warm-up: 2 lazy entries in 2 rounds'))).toBe(true);
+    });
+
+    it('reports the warm-up as its own time, apart from app ready and tests', async () => {
+      vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, warmup: true });
+      let now = 1_000_000;
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+      let listed = false;
+      vi.stubGlobal('fetch', vi.fn(async () => {
+        listed = true;
+        return lazyEntries(['/src/pages/orders.tsx']);
+      }));
+      const { page } = createWarmupPage({ onImport: () => { now += 3_000; } });
+      // The first load is cold; the reload after the warm-up is not.
+      page.goto = vi.fn(async () => { now += listed ? 500 : 2_000; });
+      const chunk = page.evaluate;
+      page.evaluate = vi.fn(async (fn, first, ids) => {
+        if (ids !== undefined) now += 1_000;
+        return chunk(fn, first, ids);
+      });
+
+      await runTests();
+      clock.mockRestore();
+
+      expect(completeBlock()).toContain('  Duration: 6.5s\n  App ready: 2.0s | Warm-up: 3.5s | Tests: 1.0s');
+      const { run } = writtenReport();
+      expect(run).toMatchObject({ appReadyMs: 2_000, warmupMs: 3_500, testsMs: 1_000 });
+    });
+
+    it('runs without a warm-up, and says why, when the dev server lists no lazy entries', async () => {
+      vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, warmup: true });
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => { throw new SyntaxError('<'); } })));
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { page, imported } = createWarmupPage();
+
+      const hasFailures = await runTests();
+
+      expect(hasFailures).toBe(false);
+      expect(imported).toEqual([]);
+      expect(page.goto).toHaveBeenCalledTimes(1);
+      const warnings = warnSpy.mock.calls.map((c) => String(c[0]));
+      expect(warnings.some((w) => w.includes('Warm-up skipped') && w.includes('twd-js 1.15.0 or newer'))).toBe(true);
+      expect(writtenReport().run).not.toHaveProperty('warmupMs');
+      warnSpy.mockRestore();
+    });
+
+    it('does not reload when the app has nothing lazy', async () => {
+      vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, warmup: true });
+      vi.stubGlobal('fetch', vi.fn(async () => lazyEntries([])));
+      const { page } = createWarmupPage();
+
+      await runTests();
+
+      expect(page.goto).toHaveBeenCalledTimes(1);
+      const logs = logSpy.mock.calls.map((c) => String(c[0]));
+      expect(logs.some((l) => l.includes('Warm-up: no lazy entries'))).toBe(true);
+    });
+
+    it('names the entries it could not load and still runs the tests', async () => {
+      vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, warmup: true });
+      const entries = ['/src/pages/orders.tsx', '/src/pages/broken.tsx'];
+      vi.stubGlobal('fetch', vi.fn(async () => lazyEntries(entries)));
+      const { imported } = createWarmupPage({
+        onImport: (entry) => {
+          if (entry.includes('broken')) throw new Error('boom\n    at somewhere');
+        },
+      });
+
+      const hasFailures = await runTests();
+
+      expect(hasFailures).toBe(false);
+      expect(imported).toEqual(entries);
+      const logs = logSpy.mock.calls.map((c) => String(c[0]));
+      expect(logs.some((l) => l.includes('could not load /src/pages/broken.tsx: boom'))).toBe(true);
+    });
+  });
+
   it('exits 0 when every round passed', async () => {
     const handlers = [{ id: 't', name: 'stable', type: 'test' }];
     let enumerated = 0;

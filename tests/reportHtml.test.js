@@ -16,6 +16,11 @@ describe('renderHtml', () => {
     expect(html).toContain('12.4s (app ready 5.0s, tests 7.4s) · http://localhost:5173');
   });
 
+  it('shows the warm-up in the split when the run warmed up', () => {
+    const html = renderHtml(report({ appReadyMs: 5_000, warmupMs: 3_000 }));
+    expect(html).toContain('12.4s (app ready 5.0s, warm-up 3.0s, tests 4.4s) · http://localhost:5173');
+  });
+
   it('shows how long each test took in the all-tests list', () => {
     const html = renderHtml(report({ tests: [
       { id: 't1', status: 'pass', durationMs: 840 },

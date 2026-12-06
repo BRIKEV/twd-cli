@@ -44,6 +44,7 @@ export function formatRunComplete({
   handlers,
   durationMs,
   appReadyMs = null,
+  warmupMs = null,
   notRun = 0,
   stoppedEarly = false,
   maxFailures,
@@ -76,8 +77,11 @@ export function formatRunComplete({
     lines.push(`  Duration: ${duration}s`);
     // A line of its own, so the Duration line above never changes.
     if (typeof appReadyMs === 'number') {
-      const tests = (Math.max(0, durationMs - appReadyMs) / 1000).toFixed(1);
-      lines.push(`  App ready: ${(appReadyMs / 1000).toFixed(1)}s | Tests: ${tests}s`);
+      const warmedUp = typeof warmupMs === 'number';
+      const tests = (Math.max(0, durationMs - appReadyMs - (warmedUp ? warmupMs : 0)) / 1000).toFixed(1);
+      // Only when the run warmed up, so the line stays what it was otherwise.
+      const warmup = warmedUp ? ` | Warm-up: ${(warmupMs / 1000).toFixed(1)}s` : '';
+      lines.push(`  App ready: ${(appReadyMs / 1000).toFixed(1)}s${warmup} | Tests: ${tests}s`);
     }
   }
   // Right under the duration it inflates. Only when active, so an unthrottled

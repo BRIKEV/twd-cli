@@ -93,6 +93,17 @@ describe('mergeRunReports', () => {
     expect(merged.run).not.toHaveProperty('testsMs');
   });
 
+  it('keeps warmupMs per shard and drops the run-level one', () => {
+    const a = makeReport(1);
+    const b = makeReport(2);
+    a.run.warmupMs = 3_000;
+    a.shards[0].warmupMs = 3_000;
+    b.shards[0].warmupMs = 5_000;
+    const merged = mergeRunReports([a, b]);
+    expect(merged.shards.map((s) => s.warmupMs)).toEqual([3_000, 5_000]);
+    expect(merged.run).not.toHaveProperty('warmupMs');
+  });
+
   it('finalizes the merged report', () => {
     const merged = mergeRunReports([makeReport(1), makeReport(2)]);
     expect(merged.summary).toMatchObject({ passed: expect.any(Number), failed: expect.any(Number) });

@@ -58,6 +58,17 @@ describe('formatRunComplete', () => {
     );
   });
 
+  it('puts the warm-up between app ready and tests, and takes it out of the tests time', () => {
+    const block = formatRunComplete({
+      testStatus: [{ id: 't1', status: 'pass' }],
+      handlers,
+      durationMs: 41_700,
+      appReadyMs: 20_300,
+      warmupMs: 5_000,
+    });
+    expect(block).toContain('  Duration: 41.7s\n  App ready: 20.3s | Warm-up: 5.0s | Tests: 16.4s');
+  });
+
   it('leaves the split out of a merged block', () => {
     const block = formatRunComplete({
       testStatus: [{ id: 't1', status: 'pass' }],
