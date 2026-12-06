@@ -1,3 +1,18 @@
+## <small>1.14.0 (2026-12-06)</small>
+
+* feat(run): `"warmup": true` in `twd.config.json` loads the app's lazy screens before the tests. A dev server compiles a module the first time it is requested, so on a small CI runner the first test to visit a lazy screen could take longer than the 3s it waits for its first request, while the same suite always passed on a laptop. The run asks the dev server which modules are lazy, imports each one in the page, repeats until nothing new appears, then reloads and runs the tests. Nobody lists the screens, and a route added later is picked up by itself. See `docs/warmup.md` (#64, #70)
+* feat(run): the warm-up has its own time. The run-complete line becomes `App ready: 0.9s | Warm-up: 18.5s | Tests: 10.1s`, `run.json` adds `run.warmupMs`, and `summary.md` and `index.html` gain a `Warm-up` column. `run.testsMs` does not include it (#70)
+* feat(run): a warm-up never fails a run. A dev server that does not list its lazy entries prints `Warm-up skipped` with the reason and the run carries on; an entry that throws when imported is named and skipped (#70)
+* note: the list of lazy entries comes from the `twd()` Vite plugin of twd-js 1.15.0 or newer, so the option needs Vite and that version. A sharded run warms up once per shard and a merged report keeps `shards[].warmupMs`
+
+Nothing here changes an existing run. `warmup` is off by default: without it
+no request is made and the output is what it was. With it, the run takes
+longer in total, because every lazy screen is compiled and not only the ones
+the tests visit, and the tests themselves take less. Coverage comes out the
+same either way, because the page is reloaded before the tests.
+
+The action's `cli-version` default moves to 1.14.0.
+
 ## <small>1.13.0 (2026-12-04)</small>
 
 * feat(run): `"navigationTimeout"` in `twd.config.json` sets the limit for the page load, and for each reload under `--repeat`. It was fixed at Puppeteer's 30s, so a cold dev server on a slow CI runner could fail the run before any test started, with no way to raise it. The default stays `30000` and `0` means no timeout. It is a limit, not a wait: a page that loads in 2s still takes 2s (#64, #66)
