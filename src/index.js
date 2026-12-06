@@ -406,7 +406,7 @@ export async function runTests(options = {}) {
       if (!warmup.available) {
         console.warn(
           `Warm-up skipped: ${lazyEntriesUrl(config.url)} did not return a list of lazy entries. ` +
-          'It needs the twd() Vite plugin from a twd-js newer than 1.14.1.'
+          'It needs the twd() Vite plugin from twd-js 1.15.0 or newer.'
         );
       } else if (warmup.entries === 0) {
         console.log('Warm-up: no lazy entries to load.');

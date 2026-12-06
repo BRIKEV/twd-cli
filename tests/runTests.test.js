@@ -2993,7 +2993,7 @@ describe('runTests --repeat', () => {
       expect(imported).toEqual([]);
       expect(page.goto).toHaveBeenCalledTimes(1);
       const warnings = warnSpy.mock.calls.map((c) => String(c[0]));
-      expect(warnings.some((w) => w.includes('Warm-up skipped') && w.includes('twd()'))).toBe(true);
+      expect(warnings.some((w) => w.includes('Warm-up skipped') && w.includes('twd-js 1.15.0 or newer'))).toBe(true);
       expect(writtenReport().run).not.toHaveProperty('warmupMs');
       warnSpy.mockRestore();
     });

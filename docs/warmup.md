@@ -50,7 +50,7 @@ for dynamic `import()` calls. A route added tomorrow is warmed up tomorrow, with
 That needs:
 
 - **Vite**, with the `twd()` plugin from `twd-js/vite-plugin`.
-- **A twd-js newer than 1.14.1.**
+- **twd-js 1.15.0 or newer.**
 
 Without them the endpoint is not there. The run prints `Warm-up skipped` with the reason and
 carries on as if `warmup` were off.
