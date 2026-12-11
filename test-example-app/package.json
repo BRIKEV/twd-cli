@@ -16,7 +16,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "twd-js": "^1.14.0",
     "typescript": "~7.0.2",
