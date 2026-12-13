@@ -27,7 +27,7 @@ describe('DEFAULT_REPORT_DIR', () => {
 
 describe('cleanReportDir', () => {
   it('removes only the entries twd-cli owns', () => {
-    for (const f of ['run.json', 'index.html', 'summary.md', 'coverage.json', 'recordings/a.mp4', 'snapshots/b.png', 'package.json', 'src/app.js']) touch(f);
+    for (const f of ['run.json', 'index.html', 'summary.md', 'coverage.json', 'memory.json', 'recordings/a.mp4', 'snapshots/b.png', 'package.json', 'src/app.js']) touch(f);
     cleanReportDir(root);
     expect(fs.readdirSync(root).sort()).toEqual(['package.json', 'src']);
   });
@@ -84,6 +84,11 @@ describe('writeReportFolder / readReport', () => {
     const paths = writeReportFolder(root, report(), { formats: [] });
     expect(paths.htmlPath).toBeNull();
     expect(fs.readdirSync(root)).toEqual(['run.json']);
+  });
+
+  it('writes memory.json only when given', () => {
+    writeReportFolder(root, report(), { memory: { verdict: 'stable' } });
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'memory.json'), 'utf8'))).toEqual({ verdict: 'stable' });
   });
 
   it('writes coverage compactly when given', () => {

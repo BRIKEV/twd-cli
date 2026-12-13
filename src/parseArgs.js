@@ -18,6 +18,7 @@ export const RUN_FLAGS = [
   '--record-pace',
   '--cpu-throttle',
   '--repeat',
+  '--memory',
 ];
 
 export const MERGE_FLAGS = ['--out'];
@@ -115,6 +116,7 @@ export function parseRunArgs(argv) {
   // decided in twd-js, which is the only side that has fetched the reference.
   let updateSnapshots = false;
   let ci = false;
+  let memory = false;
   const unknown = [];
 
   for (let i = 0; i < argv.length; i++) {
@@ -144,6 +146,8 @@ export function parseRunArgs(argv) {
       updateSnapshots = true;
     } else if (token === '--ci') {
       ci = true;
+    } else if (token === '--memory') {
+      memory = true;
     } else if (token === '--record') {
       record.enabled = true;
     } else if (token === '--record-dir' || token.startsWith('--record-dir=')) {
@@ -201,7 +205,17 @@ export function parseRunArgs(argv) {
     }
   }
 
-  return { testFilters, changedSince, record, shard, reportDir, noReport, updateSnapshots, ci, cpuThrottle, repeat };
+  if (memory) {
+    const conflicts = [
+      repeat > 1 ? '--repeat' : null,
+      record.enabled ? '--record' : null,
+    ].filter(Boolean);
+    if (conflicts.length) {
+      throw new Error(`twd-cli run: --memory cannot be combined with ${conflicts.join(' and ')}.`);
+    }
+  }
+
+  return { testFilters, changedSince, record, shard, reportDir, noReport, updateSnapshots, ci, cpuThrottle, repeat, memory };
 }
 
 // `twd-cli report [<dir|run.json>] [--format <f>]`.

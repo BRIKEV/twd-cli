@@ -3,7 +3,7 @@ import { parseRunArgs, parseMergeArgs, parseReportArgs } from "../src/parseArgs.
 
 describe("parseRunArgs", () => {
   it("returns empty filters when no args", () => {
-    expect(parseRunArgs([])).toEqual({ testFilters: [], changedSince: null, record: {}, shard: null, reportDir: null, noReport: false, updateSnapshots: false, ci: false, cpuThrottle: null, repeat: null });
+    expect(parseRunArgs([])).toEqual({ testFilters: [], changedSince: null, record: {}, shard: null, reportDir: null, noReport: false, updateSnapshots: false, ci: false, cpuThrottle: null, repeat: null, memory: false });
   });
 
   it("parses a single --test <value>", () => {
@@ -18,6 +18,7 @@ describe("parseRunArgs", () => {
       ci: false,
       cpuThrottle: null,
       repeat: null,
+      memory: false,
     });
   });
 
@@ -33,6 +34,7 @@ describe("parseRunArgs", () => {
       ci: false,
       cpuThrottle: null,
       repeat: null,
+      memory: false,
     });
   });
 
@@ -48,11 +50,12 @@ describe("parseRunArgs", () => {
       ci: false,
       cpuThrottle: null,
       repeat: null,
+      memory: false,
     });
   });
 
   it("ignores a trailing --test with no value", () => {
-    expect(parseRunArgs(['--test'])).toEqual({ testFilters: [], changedSince: null, record: {}, shard: null, reportDir: null, noReport: false, updateSnapshots: false, ci: false, cpuThrottle: null, repeat: null });
+    expect(parseRunArgs(['--test'])).toEqual({ testFilters: [], changedSince: null, record: {}, shard: null, reportDir: null, noReport: false, updateSnapshots: false, ci: false, cpuThrottle: null, repeat: null, memory: false });
   });
 
   it("ignores positional tokens", () => {
@@ -104,6 +107,7 @@ describe("parseRunArgs", () => {
       ci: false,
       cpuThrottle: null,
       repeat: null,
+      memory: false,
     });
   });
 
@@ -142,6 +146,7 @@ describe("parseRunArgs", () => {
       ci: false,
       cpuThrottle: null,
       repeat: null,
+      memory: false,
     });
   });
 
@@ -183,6 +188,7 @@ describe('parseRunArgs shard and report flags', () => {
       ci: false,
       cpuThrottle: null,
       repeat: null,
+      memory: false,
     });
   });
 
@@ -362,6 +368,29 @@ describe('parseRunArgs --repeat', () => {
 
   it('suggests --repeat for a near miss', () => {
     expect(() => parseRunArgs(['--repeats', '2'])).toThrow(/Did you mean --repeat\?/);
+  });
+});
+
+describe('parseRunArgs --memory', () => {
+  it('is off unless passed', () => {
+    expect(parseRunArgs([]).memory).toBe(false);
+    expect(parseRunArgs(['--memory', '--test', 'checkout']).memory).toBe(true);
+  });
+
+  it('combines with --shard and --cpu-throttle', () => {
+    const result = parseRunArgs(['--memory', '--shard', '1/2', '--cpu-throttle', '4']);
+    expect(result.memory).toBe(true);
+    expect(result.shard).toEqual({ index: 1, total: 2 });
+  });
+
+  it('refuses --repeat and --record', () => {
+    expect(() => parseRunArgs(['--memory', '--repeat', '3'])).toThrow('--memory cannot be combined with --repeat');
+    expect(() => parseRunArgs(['--memory', '--record'])).toThrow('--memory cannot be combined with --record');
+    expect(() => parseRunArgs(['--record', '--repeat', '1', '--memory'])).toThrow('with --record');
+  });
+
+  it('allows --repeat 1, which is a single pass', () => {
+    expect(parseRunArgs(['--memory', '--repeat', '1']).memory).toBe(true);
   });
 });
 

@@ -75,6 +75,14 @@ Repeating:
                          contracts and layout snapshots.
                          Exits 1 if any round of any test failed.
 
+Memory (beta):
+  --memory               Report the app's JS heap across the run: at start,
+                         the highest value sampled at a test boundary, and
+                         what stays retained after a forced GC following each
+                         chunk of tests. Flags retained memory that keeps
+                         growing. Writes memory.json to the report folder.
+                         Cannot be combined with --repeat or --record.
+
 Sharding (beta):
   --shard <i>/<n>        Run slice i of n. Each shard discovers the whole
                          suite and takes every nth test, so the count never
@@ -107,6 +115,7 @@ Examples:
   npx twd-cli run --shard 2/4
   npx twd-cli run --cpu-throttle 6 --test "checkout flow"
   npx twd-cli run --repeat 10 --cpu-throttle 6 --test "checkout flow"
+  npx twd-cli run --memory
 
 Create a twd.config.json file in your project root to customize settings.
 `;

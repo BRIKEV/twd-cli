@@ -231,6 +231,27 @@ describe('formatRunComplete', () => {
     expect(out.split('\n').at(-1)).toBe('  Report: .twd/report/index.html');
   });
 
+  it('puts the memory block before the report line', () => {
+    const MB = 1024 * 1024;
+    const memory = {
+      verdict: 'stable', outcome: 'completed', baseline: 12 * MB, final: 13 * MB, retainedDelta: MB,
+      highestSampled: null, chunks: [], risingFromChunk: null,
+    };
+    const lines = formatRunComplete({ testStatus: [], handlers: [], durationMs: 0, memory, reportPath: 'r/index.html' }).split('\n');
+    expect(lines.slice(-6)).toEqual([
+      '',
+      '  Memory: ✓ stable',
+      '    At start              12.0 MB',
+      '    At end (after GC)     13.0 MB  +1.0 MB',
+      '',
+      '  Report: r/index.html',
+    ]);
+  });
+
+  it('prints no memory block without --memory', () => {
+    expect(formatRunComplete({ testStatus: [], handlers: [], durationMs: 0 })).not.toContain('Memory');
+  });
+
   it('prints no report line without a path', () => {
     expect(formatRunComplete({ testStatus: [], handlers: [], durationMs: 0 })).not.toContain('Report:');
   });

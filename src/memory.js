@@ -1,0 +1,150 @@
+// --memory: the app's JS heap across the run. One source for every number,
+// performance.memory.usedJSHeapSize, read with Chrome's precise flag on.
+
+export const MEMORY_FILE = 'memory.json';
+export const MEMORY_SCHEMA_VERSION = 1;
+export const PRECISE_MEMORY_ARG = '--enable-precise-memory-info';
+
+// Provisional, to be calibrated on real apps.
+export const GROWTH_RULE = {
+  minChunks: 3,
+  minGrowthBytes: 5 * 1024 * 1024,
+  minGrowthRatio: 0.25,
+  minRisingShare: 2 / 3,
+};
+
+export function withPreciseMemoryArg(args = []) {
+  return args.includes(PRECISE_MEMORY_ARG) ? args : [...args, PRECISE_MEMORY_ARG];
+}
+
+// Runs in the page.
+function readHeap() {
+  const memory = performance.memory;
+  return memory ? { bytes: memory.usedJSHeapSize, at: performance.now() } : null;
+}
+
+// Heap after a forced GC, or null when the browser has no performance.memory.
+export async function settledHeap(page, cdp) {
+  await cdp.send('HeapProfiler.collectGarbage');
+  return page.evaluate(readHeap);
+}
+
+export function createMemoryTracker() {
+  let baseline = null;
+  const chunks = [];
+  const perTest = [];
+  let peak = null;
+  let position = 0;
+
+  const consider = (bytes, at, test) => {
+    if (typeof bytes !== 'number') return;
+    if (!peak || bytes > peak.bytes) {
+      peak = { bytes, test, atMs: baseline && typeof at === 'number' ? Math.round(at - baseline.at) : null };
+    }
+  };
+
+  return {
+    get available() {
+      return baseline !== null;
+    },
+    setBaseline(sample) {
+      baseline = sample;
+      if (sample) consider(sample.bytes, sample.at, null);
+    },
+    // heapSamples: [{ test, start, end }] from the in-page callbacks.
+    addChunk({ tests, heapSamples = [], settled }) {
+      const from = position + 1;
+      position += tests.length;
+      for (const s of heapSamples) {
+        perTest.push({ test: s.test, startBytes: s.start?.bytes ?? null, endBytes: s.end?.bytes ?? null });
+        if (s.start) consider(s.start.bytes, s.start.at, s.test);
+        if (s.end) consider(s.end.bytes, s.end.at, s.test);
+      }
+      if (settled) {
+        chunks.push({ index: chunks.length + 1, from, to: position, tests, retainedBytes: settled.bytes });
+      }
+    },
+    snapshot() {
+      return { baseline: baseline?.bytes ?? null, chunks: [...chunks], perTest: [...perTest], peak };
+    },
+  };
+}
+
+// "growing" needs the retained heap to rise from the first chunk to the last
+// by the threshold, rising in most steps. The first chunk is the reference
+// rather than the baseline: it includes loading the code of the first screens.
+export function judgeMemory({ baseline, chunks }, rule = GROWTH_RULE) {
+  if (baseline === null) return { verdict: 'unavailable', risingFromChunk: null };
+  if (chunks.length < rule.minChunks) return { verdict: 'insufficient-data', risingFromChunk: null };
+
+  const values = chunks.map((c) => c.retainedBytes);
+  const first = values[0];
+  const last = values[values.length - 1];
+  const threshold = Math.max(rule.minGrowthBytes, rule.minGrowthRatio * first);
+  const steps = values.length - 1;
+  let rising = 0;
+  for (let i = 1; i < values.length; i++) if (values[i] > values[i - 1]) rising++;
+
+  if (last - first < threshold || rising / steps < rule.minRisingShare) {
+    return { verdict: 'stable', risingFromChunk: null };
+  }
+  // Start of the run of increases that ends at the last chunk.
+  let start = values.length - 1;
+  while (start > 0 && values[start] > values[start - 1]) start--;
+  return { verdict: 'growing', risingFromChunk: chunks[start].index };
+}
+
+export function buildMemoryReport(snapshot, { outcome = 'completed' } = {}) {
+  const { baseline, chunks, perTest, peak } = snapshot;
+  const { verdict, risingFromChunk } = judgeMemory(snapshot);
+  const final = chunks.length > 0 ? chunks[chunks.length - 1].retainedBytes : baseline;
+  return {
+    schemaVersion: MEMORY_SCHEMA_VERSION,
+    outcome,
+    source: 'performance.memory.usedJSHeapSize',
+    unit: 'bytes',
+    verdict,
+    rule: GROWTH_RULE,
+    baseline,
+    highestSampled: peak,
+    final,
+    retainedDelta: baseline !== null && final !== null ? final - baseline : null,
+    risingFromChunk,
+    chunks,
+    perTest,
+  };
+}
+
+const mb = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+const signedMb = (bytes) => `${bytes >= 0 ? '+' : '-'}${mb(Math.abs(bytes))}`;
+
+const VERDICT_LABEL = {
+  stable: '✓ stable',
+  growing: '⚠ retained memory growing',
+  'insufficient-data': `not enough chunks to judge the trend (needs ${GROWTH_RULE.minChunks})`,
+};
+
+export function formatMemoryBlock(report) {
+  if (!report) return [];
+  if (report.verdict === 'unavailable') {
+    return ['  Memory: not available (this browser has no performance.memory)'];
+  }
+  const lines = [`  Memory: ${VERDICT_LABEL[report.verdict]}`];
+  lines.push(`    At start              ${mb(report.baseline)}`);
+  if (report.highestSampled) {
+    const during = report.highestSampled.test ? `  (during "${report.highestSampled.test}")` : '';
+    lines.push(`    Highest sampled       ${mb(report.highestSampled.bytes)}${during}`);
+  }
+  lines.push(`    At end (after GC)     ${mb(report.final)}  ${signedMb(report.retainedDelta)}`);
+  if (report.verdict === 'growing') {
+    lines.push('', '    Retained after each chunk of tests (after GC), it does not come back down:');
+    const labels = report.chunks.map((c) => `tests ${c.from}-${c.to}`);
+    const width = Math.max(...labels.map((l) => l.length));
+    report.chunks.forEach((c, i) => {
+      const marker = c.index === report.risingFromChunk ? '  <- starts rising here' : '';
+      lines.push(`      ${labels[i].padEnd(width)}  ${mb(c.retainedBytes)}${marker}`);
+    });
+  }
+  if (report.outcome === 'interrupted') lines.push('    (partial: the run was interrupted)');
+  return lines;
+}

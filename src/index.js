@@ -26,6 +26,9 @@ import { clearFailureCaptures, listFailureCaptures } from './snapshotReport.js';
 import { cliVersion } from './version.js';
 import { lazyEntriesUrl, warmUpLazyEntries } from './warmup.js';
 import {
+  createMemoryTracker, settledHeap, buildMemoryReport, withPreciseMemoryArg,
+} from './memory.js';
+import {
   assertFfmpegCapable,
   createFfmpegLog,
   applyRecordingFraming,
@@ -131,6 +134,7 @@ export async function runTests(options = {}) {
     ci = false,
     cpuThrottle = null,
     repeat = null,
+    memory = false,
   } = options;
   const repeatCount = repeat ?? 1;
   const repeating = repeatCount > 1;
@@ -159,6 +163,8 @@ export async function runTests(options = {}) {
   let throttleRate = 1;
   let viewportSummary = null;
   const recordingInfos = [];
+  let memoryTracker = null;
+  const memoryReport = (outcome) => (memoryTracker ? buildMemoryReport(memoryTracker.snapshot(), { outcome }) : null);
 
   // Stops the screencast at most once. Must always run before browser.close():
   // if the browser goes first, ffmpeg is orphaned and the file is truncated.
@@ -226,6 +232,7 @@ export async function runTests(options = {}) {
       writeReportFolder(dir, report, {
         formats: reportOptions.formats,
         coverage: sharded ? fields.coverageData ?? null : null,
+        memory: memoryReport(fields.error ? 'interrupted' : 'completed'),
       });
       return path.join(reportOptions.dir, reportOptions.formats.includes('html') ? HTML_FILE : RUN_REPORT_FILE)
         .split(path.sep).join('/').replace(/^\.\//, '');
@@ -276,6 +283,23 @@ export async function runTests(options = {}) {
       }
       if (config.record?.enabled) {
         const error = new Error('twd-cli run: --repeat cannot run with "record.enabled": true in twd.config.json.');
+        error.usage = true;
+        throw error;
+      }
+    }
+
+    if (memory) {
+      const flagConflict = [
+        repeating ? '--repeat' : null,
+        recordOverrides?.enabled ? '--record' : null,
+      ].filter(Boolean);
+      if (flagConflict.length) {
+        const error = new Error(`twd-cli run: --memory cannot be combined with ${flagConflict.join(' and ')}.`);
+        error.usage = true;
+        throw error;
+      }
+      if (config.record?.enabled) {
+        const error = new Error('twd-cli run: --memory cannot run with "record.enabled": true in twd.config.json.');
         error.usage = true;
         throw error;
       }
@@ -338,7 +362,7 @@ export async function runTests(options = {}) {
 
     browser = await puppeteer.launch({
       headless: config.headless,
-      args: config.puppeteerArgs,
+      args: memory ? withPreciseMemoryArg(config.puppeteerArgs) : config.puppeteerArgs,
       protocolTimeout: config.protocolTimeout,
       // Only while recording, and it delegates every other channel, so a run
       // that is not recording keeps puppeteer's own debug logger untouched.
@@ -688,9 +712,18 @@ export async function runTests(options = {}) {
     // retryCount counts attempts, and a second attempt is the flake this flag
     // exists to see. 0 is not "no retries" — the in-page onFail then reads
     // err.message off null and the chunk throws.
-    const runChunk = (ids, attemptCount) => page.evaluate(async (retryCount, chunkIds) => {
+    const runChunk = (ids, attemptCount) => page.evaluate(async (retryCount, chunkIds, sampleHeap) => {
       const TestRunner = window.__testRunner;
       const testStatus = [];
+      // --memory only: the heap at each test boundary, no GC.
+      const heapAt = new Map();
+      const readHeap = () => (performance.memory
+        ? { bytes: performance.memory.usedJSHeapSize, at: performance.now() }
+        : null);
+      const withHeap = (entry, test) => {
+        if (sampleHeap) entry.heap = { start: heapAt.get(test.id) ?? null, end: readHeap() };
+        return entry;
+      };
       // Hooks and every attempt included. Skipped tests never start.
       const startedAt = new Map();
       const elapsed = (test) => (startedAt.has(test.id)
@@ -700,12 +733,13 @@ export async function runTests(options = {}) {
         onStart: (test) => {
           test.status = "running";
           startedAt.set(test.id, performance.now());
+          if (sampleHeap) heapAt.set(test.id, readHeap());
         },
         onPass: (test, retryAttempt) => {
           test.status = "done";
           const entry = { id: test.id, status: "pass", durationMs: elapsed(test) };
           if (retryAttempt !== undefined) entry.retryAttempt = retryAttempt;
-          testStatus.push(entry);
+          testStatus.push(withHeap(entry, test));
         },
         onFail: (test, err) => {
           test.status = "done";
@@ -714,13 +748,13 @@ export async function runTests(options = {}) {
           // module scope, so it cannot reach a formatter, and duplicating one
           // here would be a copy that drifts. `undefined` on a twd-js without
           // diagnostics support, and dropped by serialisation.
-          testStatus.push({
+          testStatus.push(withHeap({
             id: test.id,
             status: "fail",
             durationMs: elapsed(test),
             diagnostics: test.diagnostics,
             error: `${err.message} (at ${window.location.href})`,
-          });
+          }, test));
         },
         onSkip: (test) => {
           test.status = "done";
@@ -729,7 +763,8 @@ export async function runTests(options = {}) {
       }, { retryCount });
       await runner.runByIds(chunkIds);
       return testStatus;
-    }, attemptCount, ids);
+      // The third argument only under --memory, so a default run's call is unchanged.
+    }, attemptCount, ids, ...(memory ? [true] : []));
 
     if (repeating) {
       // Ids are random per page load, so each round reloads, re-enumerates and
@@ -793,6 +828,17 @@ export async function runTests(options = {}) {
       executed += viewportSkipped.length;
       let activePass = null;
 
+      // After the warm-up reload and the enumeration, right before the tests.
+      let cdp = null;
+      if (memory) {
+        cdp = await page.createCDPSession();
+        memoryTracker = createMemoryTracker();
+        memoryTracker.setBaseline(await settledHeap(page, cdp));
+        if (!memoryTracker.available) {
+          console.warn('Warning: --memory: this browser has no performance.memory, so nothing will be measured.');
+        }
+      }
+
       for (const { ids, pass } of chunks) {
         if (pass !== activePass) {
           activePass = pass;
@@ -825,12 +871,22 @@ export async function runTests(options = {}) {
 
         const chunkStatus = await runChunk(ids, config.retryCount);
 
-        for (const entry of chunkStatus) {
+        const heapSamples = [];
+        for (const { heap, ...entry } of chunkStatus) {
+          if (heap) heapSamples.push({ test: buildTestPath(entry.id, registeredHandlers) ?? entry.id, ...heap });
           if (seenIds.has(entry.id)) continue;
           seenIds.add(entry.id);
           partialStatus.push(pass.name === undefined ? entry : { ...entry, viewport: pass.name });
         }
         executed += ids.length;
+
+        if (memoryTracker?.available) {
+          memoryTracker.addChunk({
+            tests: ids.map((id) => buildTestPath(id, registeredHandlers) ?? id),
+            heapSamples,
+            settled: await settledHeap(page, cdp),
+          });
+        }
 
         let bail = false;
         if (config.maxFailures > 0) {
@@ -1008,6 +1064,7 @@ export async function runTests(options = {}) {
       cpuThrottle: throttleRate,
       repeat: repeating ? repeatCount : null,
       viewports: viewportSummary,
+      memory: memoryReport('completed'),
     }));
 
     return hasFailures;
@@ -1029,6 +1086,7 @@ export async function runTests(options = {}) {
         reportPath,
         cpuThrottle: throttleRate,
         repeat: repeating ? repeatCount : null,
+        memory: memoryReport('interrupted'),
       }));
       console.log('\nRun interrupted before completion — results above are partial.');
     }

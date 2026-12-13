@@ -71,6 +71,14 @@ The numeric guards on the two recording flags differ **on purpose**, so do not h
 - **`warmupMs` travels exactly like `appReadyMs`**: on the shard entry, copied to `run.warmupMs` for a single-shard report only, and `run.testsMs` is `durationMs - appReadyMs - warmupMs`. The console line gains `| Warm-up: Xs |` and the renderers a column, only when the run warmed up, so a run without it prints what it always has.
 - It runs after the first `#twd-sidebar-root` wait and before the recording framing and the test enumeration, since a reload mints new test ids.
 
+**`src/memory.js`**: `--memory` (beta). One source for every number, `performance.memory.usedJSHeapSize`, with `--enable-precise-memory-info` appended to `puppeteerArgs` only under the flag. Load-bearing details:
+
+- **The default run is untouched.** The chunk `page.evaluate` gets its third argument (`sampleHeap`) only under `--memory`, so a normal call keeps its exact shape, and no CDP session is opened.
+- **Baseline, then a forced GC (`HeapProfiler.collectGarbage`) after every chunk.** The baseline is taken in the non-repeat branch, after the warm-up reload and the enumeration. Per-test samples are read in `onStart`/`onPass`/`onFail` without a GC, travel out on the entry as `heap`, and are stripped in Node before the row reaches `run.json`.
+- **"growing" is judged from the first chunk, not the baseline** (`GROWTH_RULE`, provisional): the first chunk includes loading the code of the first screens. On the 60-test example app the retained heap creeps up about 0.15 MB per chunk of 5 in most steps, which only the 5 MB floor keeps "stable"; recalibrate against real apps before tightening it.
+- **Refused with `--repeat` and recording** in the parser, and in `runTests` above `cleanReportDir()` for direct callers and `record.enabled` in the config. Shards each write their own `memory.json`; `merge` ignores it.
+- `memory.json` is in `OWNED_ENTRIES`, and is written from the `catch` path with `outcome: "interrupted"`, like `run.json`.
+
 **`src/version.js`**: `cliVersion()` reads the installed package's version from its own `package.json`, for `run.json`'s `run.twdCliVersion`. Returns `null` under a mocked `fs` or a broken install; the report treats that as unknown rather than crashing.
 
 **`src/needsAttention.js`**: `needsAttention(report)` is the one ordered list of what broke: failed tests (each paired with its snapshot capture when the error names one), remaining snapshot failures, and contract results in `mode: "error"`. Both renderers below read it, so the HTML and markdown views can never disagree about what needs attention. `contractWarnings(report)` is the equivalent list for non-fatal contract issues (warn-mode failures and any mode's warnings).

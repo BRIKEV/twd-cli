@@ -1,6 +1,7 @@
 import { buildTestPath } from './buildTestPath.js';
 import { formatFailureDiagnostics } from './failureDiagnostics.js';
 import { isFlaky } from './repeat.js';
+import { formatMemoryBlock } from './memory.js';
 
 /**
  * Display name for one test result.
@@ -54,6 +55,7 @@ export function formatRunComplete({
   cpuThrottle = 1,
   repeat = null,
   viewports = null,
+  memory = null,
 }) {
   const { passed, failed, skipped } = outcomeCounts(testStatus);
   const duration = (durationMs / 1000).toFixed(1);
@@ -133,6 +135,9 @@ export function formatRunComplete({
       lines.push('  Fix the failures above, or set "maxFailures": 0 to run all.');
     }
   }
+
+  const memoryLines = formatMemoryBlock(memory);
+  if (memoryLines.length > 0) lines.push('', ...memoryLines);
 
   if (reportPath) lines.push('', `  Report: ${reportPath}`);
 
