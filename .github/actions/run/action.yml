@@ -47,7 +47,26 @@ runs:
 
     - name: Install Chrome for Puppeteer
       shell: bash
-      run: npx puppeteer browsers install chrome
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        # Use the puppeteer twd-cli depends on, so Chrome matches the version it
+        # expects. Resolved from twd-cli's own folder because pnpm does not
+        # expose transitive dependencies at the project root, and run with
+        # node instead of npx, which refuses projects whose devEngines name
+        # another package manager.
+        if [ ! -e node_modules/twd-cli ]; then
+          echo "::error::twd-cli is not installed. Add it to devDependencies and install dependencies before this action."
+          exit 1
+        fi
+        PUPPETEER_CLI=$(node -e "
+          const fs = require('fs');
+          const path = require('path');
+          const cli = fs.realpathSync('node_modules/twd-cli');
+          const pkg = require.resolve('puppeteer/package.json', { paths: [cli] });
+          const { bin } = require(pkg);
+          console.log(path.join(path.dirname(pkg), typeof bin === 'string' ? bin : bin.puppeteer));
+        ")
+        node "$PUPPETEER_CLI" browsers install chrome
 
     - name: Resolve shard
       id: shard
@@ -116,7 +135,9 @@ runs:
         args=(run)
         [ -n "$SHARD" ] && args+=(--shard "$SHARD")
         [ -n "$REPORT_DIR_INPUT" ] && args+=(--report-dir "$REPORT_DIR_INPUT")
-        npx twd-cli "${args[@]}"
+        # The installed binary, not npx: npx refuses projects whose devEngines
+        # name another package manager, and every package manager links it here.
+        ./node_modules/.bin/twd-cli "${args[@]}"
 
     - name: Write job summary
       # The merge job writes the summary for a sharded run.
@@ -126,7 +147,7 @@ runs:
       env:
         REPORT_DIR: ${{ steps.resolve.outputs.dir }}
       run: |
-        npx twd-cli report "$REPORT_DIR" --format markdown >> "$GITHUB_STEP_SUMMARY" \
+        ./node_modules/.bin/twd-cli report "$REPORT_DIR" --format markdown >> "$GITHUB_STEP_SUMMARY" \
           || echo "::warning::No TWD report to summarise in $REPORT_DIR"
 
     - name: Upload report
