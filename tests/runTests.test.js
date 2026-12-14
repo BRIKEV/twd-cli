@@ -3386,3 +3386,138 @@ describe('runTests across viewports', () => {
     expect(report.tests[0].viewport).toBeUndefined();
   });
 });
+
+describe('runTests --memory', () => {
+  let logSpy;
+  const MB = 1024 * 1024;
+  const handlers = [
+    { id: 's1', name: 'Dashboard', type: 'suite' },
+    { id: 'a', name: 'loads charts', parent: 's1', type: 'test' },
+    { id: 'b', name: 'filters', parent: 's1', type: 'test' },
+    { id: 'c', name: 'exports', parent: 's1', type: 'test' },
+  ];
+
+  function writtenFile(name) {
+    const call = vi.mocked(fs.writeFileSync).mock.calls
+      .find(([file]) => String(file).endsWith(name));
+    return call ? JSON.parse(call[1]) : null;
+  }
+
+  function completeBlock() {
+    const logs = logSpy.mock.calls.map((c) => String(c[0]));
+    return logs.find((l) => l.startsWith('--- Run complete ---'));
+  }
+
+  // Dispatches on the function handed to page.evaluate. Settled heaps come
+  // from `settled`, one per call, baseline first.
+  function memoryPage({ settled, failOnChunk = null }) {
+    const page = createMockPage();
+    const cdp = { send: vi.fn().mockResolvedValue({}) };
+    page.createCDPSession = vi.fn().mockResolvedValue(cdp);
+    let settledCall = 0;
+    let chunkCall = 0;
+    page.evaluate = vi.fn(async (fn, _retry, ids, sampleHeap) => {
+      if (fn.name === 'readRegisteredHandlers') return { handlers, viewports: null };
+      if (fn.name === 'readHeap') {
+        const bytes = settled[settledCall++];
+        return { bytes, at: settledCall * 100 };
+      }
+      chunkCall++;
+      if (failOnChunk === chunkCall) throw new Error('Protocol error: target closed');
+      return ids.map((id, i) => ({
+        id,
+        status: 'pass',
+        ...(sampleHeap ? { heap: { start: { bytes: 10 * MB, at: 150 }, end: { bytes: (20 + i) * MB, at: 160 } } } : {}),
+      }));
+    });
+    return { page, cdp };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, chunkSize: 1 });
+    vi.mocked(fs.writeFileSync).mockReset();
+    vi.mocked(fs.rmSync).mockReset();
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('measures after a forced GC at the start and after each chunk, and writes memory.json', async () => {
+    const { page, cdp } = memoryPage({ settled: [12 * MB, 13 * MB, 13 * MB, 13 * MB] });
+    vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+
+    await runTests({ memory: true });
+
+    expect(vi.mocked(puppeteer.launch).mock.calls[0][0].args).toContain('--enable-precise-memory-info');
+    const gcs = cdp.send.mock.calls.filter(([method]) => method === 'HeapProfiler.collectGarbage');
+    expect(gcs).toHaveLength(4);
+
+    const memory = writtenFile('memory.json');
+    expect(memory.outcome).toBe('completed');
+    expect(memory.verdict).toBe('stable');
+    expect(memory.baseline).toBe(12 * MB);
+    expect(memory.final).toBe(13 * MB);
+    expect(memory.chunks.map((c) => c.tests)).toEqual([
+      ['Dashboard > loads charts'], ['Dashboard > filters'], ['Dashboard > exports'],
+    ]);
+    expect(memory.highestSampled).toEqual({ bytes: 20 * MB, test: 'Dashboard > loads charts', atMs: 60 });
+    expect(memory.perTest).toHaveLength(3);
+
+    const run = writtenFile('run.json');
+    expect(run.tests.every((t) => !('heap' in t))).toBe(true);
+    expect(completeBlock()).toContain('Memory: ✓ stable');
+  });
+
+  it('marks the chunk where retained memory starts growing', async () => {
+    const { page } = memoryPage({ settled: [12 * MB, 13 * MB, 22 * MB, 35 * MB] });
+    vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+
+    await runTests({ memory: true });
+
+    expect(writtenFile('memory.json').verdict).toBe('growing');
+    expect(completeBlock()).toContain('retained memory growing');
+    expect(completeBlock()).toMatch(/tests 1-1\s+13\.0 MB {2}<- starts rising here/);
+  });
+
+  it('changes nothing in a run without the flag', async () => {
+    const { page } = memoryPage({ settled: [] });
+    vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+
+    await runTests();
+
+    expect(vi.mocked(puppeteer.launch).mock.calls[0][0].args).toEqual([]);
+    expect(page.createCDPSession).not.toHaveBeenCalled();
+    const chunkCalls = page.evaluate.mock.calls.filter(([fn]) => fn.name !== 'readRegisteredHandlers');
+    expect(chunkCalls.every((call) => call.length === 3)).toBe(true);
+    expect(writtenFile('memory.json')).toBeNull();
+    expect(completeBlock()).not.toContain('Memory');
+  });
+
+  it('writes a partial memory.json when the run is interrupted', async () => {
+    const { page } = memoryPage({ settled: [12 * MB, 13 * MB], failOnChunk: 2 });
+    vi.mocked(puppeteer.launch).mockResolvedValue(createMockBrowser(page));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(runTests({ memory: true })).rejects.toThrow('target closed');
+
+    const memory = writtenFile('memory.json');
+    expect(memory.outcome).toBe('interrupted');
+    expect(memory.chunks).toHaveLength(1);
+  });
+
+  it('refuses record.enabled in the config before cleaning the report folder', async () => {
+    vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, record: { enabled: true } });
+    vi.mocked(fs.readdirSync).mockReturnValue(['run.json']);
+
+    await expect(runTests({ memory: true })).rejects.toThrow('"record.enabled": true');
+    expect(fs.rmSync).not.toHaveBeenCalled();
+    expect(puppeteer.launch).not.toHaveBeenCalled();
+  });
+
+  it('refuses --repeat from a direct caller', async () => {
+    await expect(runTests({ memory: true, repeat: 3 })).rejects.toThrow('--memory cannot be combined with --repeat');
+  });
+});

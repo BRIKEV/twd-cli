@@ -3,6 +3,7 @@ import path from 'path';
 import { REPORT_SCHEMA_VERSION } from './runReport.js';
 import { renderHtml } from './reportHtml.js';
 import { renderMarkdown } from './reportMarkdown.js';
+import { MEMORY_FILE } from './memory.js';
 
 export const DEFAULT_REPORT_DIR = './.twd/report';
 export const RUN_REPORT_FILE = 'run.json';
@@ -11,7 +12,9 @@ export const HTML_FILE = 'index.html';
 export const MARKDOWN_FILE = 'summary.md';
 export const RECORDINGS_DIR = 'recordings';
 export const SNAPSHOTS_DIR = 'snapshots';
-export const OWNED_ENTRIES = [RUN_REPORT_FILE, COVERAGE_FILE, HTML_FILE, MARKDOWN_FILE, RECORDINGS_DIR, SNAPSHOTS_DIR];
+export const OWNED_ENTRIES = [
+  RUN_REPORT_FILE, COVERAGE_FILE, HTML_FILE, MARKDOWN_FILE, RECORDINGS_DIR, SNAPSHOTS_DIR, MEMORY_FILE,
+];
 
 const toPosix = (p) => p.split(path.sep).join('/');
 
@@ -63,7 +66,7 @@ export function loadSnapshotImages(dir, snapshots = []) {
   return images;
 }
 
-export function writeReportFolder(dir, report, { formats = [], coverage = null } = {}) {
+export function writeReportFolder(dir, report, { formats = [], coverage = null, memory = null } = {}) {
   fs.mkdirSync(dir, { recursive: true });
 
   const reportPath = path.join(dir, RUN_REPORT_FILE);
@@ -71,6 +74,7 @@ export function writeReportFolder(dir, report, { formats = [], coverage = null }
 
   // Coverage is machine input for nyc and often megabytes, so it is not indented.
   if (coverage) fs.writeFileSync(path.join(dir, COVERAGE_FILE), JSON.stringify(coverage));
+  if (memory) fs.writeFileSync(path.join(dir, MEMORY_FILE), `${JSON.stringify(memory, null, 2)}\n`);
 
   let htmlPath = null;
   if (formats.includes('html')) {

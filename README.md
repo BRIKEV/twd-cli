@@ -662,6 +662,7 @@ These work, but their behaviour may still change between minor versions.
 
 - **[Sharding across CI jobs](docs/sharding.md)**: split a long run across parallel jobs and merge the reports back into one.
 - **[Layout snapshots](docs/layout-snapshots.md)**: fail a test when the page geometry moves, with `--update-snapshots` and `--ci`.
+- **[Memory report](docs/memory.md)**: `--memory` reports how much JS heap the app retains as the suite runs, and flags retained memory that keeps growing.
 
 ## Requirements
 
