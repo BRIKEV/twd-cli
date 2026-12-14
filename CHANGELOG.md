@@ -1,3 +1,18 @@
+## <small>1.15.0 (2026-12-14)</small>
+
+* feat(run): `--memory` (beta) measures the app's JS heap while the suite runs. The heap is read after a forced garbage collection right before the first test (after the warm-up when `warmup` is on), at the start and end of every test, and after a forced garbage collection at the end of every chunk. The run-complete block gains a `Memory:` section with the heap at start, the highest sampled value and the test running then, and the heap retained at the end with its difference from the start. Every number comes from `performance.memory`, with Chrome launched with `--enable-precise-memory-info`. See `docs/memory.md` (#78, #79)
+* feat(run): when the retained heap keeps rising from chunk to chunk, the run says `retained memory growing` and lists the chunks, marking either the one chunk that added clearly more than the others (`largest rise`) or the chunk where a steady rise begins (`starts rising here`). The thresholds are provisional, and growing is a pointer to where to look, not proof of a leak (#79)
+* feat(report): `--memory` writes `memory.json` to the report folder, with `verdict`, `baseline`, `highestSampled`, `final`, `retainedDelta`, `risingFromChunk`, `growthPattern`, every chunk and every test. An interrupted run writes what it measured, with `outcome: "interrupted"` (#79)
+* fix(action): the `run` action calls `./node_modules/.bin/twd-cli` instead of `npx twd-cli`, and installs Chrome with the puppeteer twd-cli depends on. npx refused projects whose `package.json` sets `devEngines` to another package manager, such as pnpm projects set up with Vite+, and under pnpm `npx puppeteer` could install a different Chrome than the one twd-cli expects. The action now fails with a clear error when twd-cli is not installed in the project (#77)
+* chore(deps): puppeteer 25.19.0 to 26.0.0, which rolls Chrome to 158 (#74)
+* note: `--memory` cannot be combined with `--repeat` or with recording, and is refused before the report folder is touched. Under `--shard` each shard writes its own `memory.json` and `merge` does not combine them. With `--no-report` the block is printed and no `memory.json` is written
+
+Nothing here changes an existing run. Without `--memory` no CDP session is
+opened, Chrome's arguments are untouched and the output is what it was. The
+`record` action still uses `npx`; moving it off npx is a follow-up.
+
+The action's `cli-version` default moves to 1.15.0.
+
 ## <small>1.14.0 (2026-12-06)</small>
 
 * feat(run): `"warmup": true` in `twd.config.json` loads the app's lazy screens before the tests. A dev server compiles a module the first time it is requested, so on a small CI runner the first test to visit a lazy screen could take longer than the 3s it waits for its first request, while the same suite always passed on a laptop. The run asks the dev server which modules are lazy, imports each one in the page, repeats until nothing new appears, then reloads and runs the tests. Nobody lists the screens, and a route added later is picked up by itself. See `docs/warmup.md` (#64, #70)
