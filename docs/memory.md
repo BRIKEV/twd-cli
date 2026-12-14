@@ -43,7 +43,7 @@ the chunks and marks where to look:
 ```
 
 - **Largest rise**: one chunk added clearly more than the others (at least
-  twice the median rise). Its tests are the ones to look at.
+  four times the median rise). Its tests are the ones to look at.
 - **Starts rising here**, on the first chunk: memory rises by about the same
   amount after every chunk, so the cause is shared by most tests, for example
   a hook every page uses.

@@ -98,6 +98,19 @@ describe('judgeMemory', () => {
       .toEqual({ verdict: 'growing', risingFromChunk: 1, growthPattern: 'steady' });
   });
 
+  it('keeps a noisy steady leak steady when its largest rise is twice the median', () => {
+    const rises = [0.6, 0.9, 1.1, 1.2, 1.3, 1.4, 1.4, 1.5, 1.5, 1.5, 1.5, 1.6, 1.6, 1.7, 1.8, 1.9, 2.0, 2.2, 2.4, 2.9];
+    const noisy = rises.reduce((acc, r) => [...acc, acc.at(-1) + r], [45]);
+    expect(judgeMemory({ baseline: 40 * MB, chunks: chunks(...noisy) }))
+      .toEqual({ verdict: 'growing', risingFromChunk: 1, growthPattern: 'steady' });
+  });
+
+  it('still calls a leak whose tests span several chunks a jump', () => {
+    const spread = [44, 44.2, 44.4, 44.6, 44.8, 48.8, 52.9, 56.8, 57, 57.2, 57.4, 57.6, 57.8];
+    expect(judgeMemory({ baseline: 40 * MB, chunks: chunks(...spread) }))
+      .toEqual({ verdict: 'growing', risingFromChunk: 7, growthPattern: 'jump' });
+  });
+
   it('marks the chunk with the jump, not a later rising streak', () => {
     const jump = [44.3, 46.0, 47.4, 49.0, 50.5, 52.0, 54.2, 68.4, 72.1, 75.8, 79.0,
       82.6, 85.9, 85.7, 88.8, 87.9, 88.0, 88.1, 88.2, 88.3, 88.4];

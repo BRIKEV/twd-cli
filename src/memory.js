@@ -12,7 +12,8 @@ export const GROWTH_RULE = {
   minGrowthRatio: 0.25,
   minRisingShare: 2 / 3,
   // A rise this many times the median rise is a jump, otherwise growth is steady.
-  jumpFactor: 2,
+  // A steady leak's largest rise measured 1.5-2x its median, a localized one 27x.
+  jumpFactor: 4,
 };
 
 // Chunks listed in the console before it condenses; memory.json keeps them all.
