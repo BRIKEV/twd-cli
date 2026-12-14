@@ -85,11 +85,24 @@ describe('judgeMemory', () => {
     expect(judgeMemory({ baseline: 90 * MB, chunks: chunks(100, 115, 130) }).verdict).toBe('growing');
   });
 
-  it('marks where the final run of increases starts', () => {
-    expect(judgeMemory({ baseline: 12 * MB, chunks: chunks(13, 22, 35) }))
-      .toEqual({ verdict: 'growing', risingFromChunk: 1 });
-    expect(judgeMemory({ baseline: 12 * MB, chunks: chunks(13, 20, 19, 30, 40) }))
-      .toEqual({ verdict: 'growing', risingFromChunk: 3 });
+  // Shaped after a 209-test back office run, 21 chunks of 10.
+  it('stays stable when retained memory creeps up and flattens', () => {
+    const clean = [44.3, 46.0, 47.4, 48.5, 49.3, 49.9, 50.3, 50.6, 50.8, 50.9, 51.0,
+      51.0, 51.1, 51.1, 51.2, 51.2, 51.2, 51.3, 51.3, 51.3, 51.3];
+    expect(judgeMemory({ baseline: 40 * MB, chunks: chunks(...clean) }).verdict).toBe('stable');
+  });
+
+  it('marks the first chunk for a steady leak, whatever chunk rose most by noise', () => {
+    const steady = Array.from({ length: 21 }, (_, i) => 45 + i * 1.5 + (i === 13 ? 0.4 : 0));
+    expect(judgeMemory({ baseline: 40 * MB, chunks: chunks(...steady) }))
+      .toEqual({ verdict: 'growing', risingFromChunk: 1, growthPattern: 'steady' });
+  });
+
+  it('marks the chunk with the jump, not a later rising streak', () => {
+    const jump = [44.3, 46.0, 47.4, 49.0, 50.5, 52.0, 54.2, 68.4, 72.1, 75.8, 79.0,
+      82.6, 85.9, 85.7, 88.8, 87.9, 88.0, 88.1, 88.2, 88.3, 88.4];
+    expect(judgeMemory({ baseline: 40 * MB, chunks: chunks(...jump) }))
+      .toEqual({ verdict: 'growing', risingFromChunk: 8, growthPattern: 'jump' });
   });
 });
 
@@ -133,15 +146,33 @@ describe('formatMemoryBlock', () => {
     ]);
   });
 
-  it('lists every chunk and the marker when memory grows', () => {
+  it('lists every chunk of a short steady rise with the marker on the first', () => {
     const report = buildMemoryReport({ baseline: 12 * MB, chunks: chunks(13, 22, 35), perTest: [], peak: null });
     const lines = formatMemoryBlock(report);
     expect(lines[0]).toBe('  Memory: ⚠ retained memory growing');
-    expect(lines.slice(-3)).toEqual([
+    expect(lines.slice(-4)).toEqual([
+      '    Retained after each chunk of tests (after GC), rising steadily from the start:',
       '      tests 1-10   13.0 MB  <- starts rising here',
       '      tests 11-20  22.0 MB',
       '      tests 21-30  35.0 MB',
     ]);
+  });
+
+  it('condenses a long list to the first, the jump and the last chunk', () => {
+    const values = [44, 45, 46, 47, 48, 49, 50, 70, 71, 72, 73];
+    const report = buildMemoryReport({ baseline: 40 * MB, chunks: chunks(...values), perTest: [], peak: null });
+    const lines = formatMemoryBlock(report);
+    expect(lines.slice(-8)).toEqual([
+      '    Retained after each chunk of tests (after GC), the largest rise is marked:',
+      '      tests 1-10     44.0 MB',
+      '      ...',
+      '      tests 61-70    50.0 MB',
+      '      tests 71-80    70.0 MB  <- largest rise',
+      '      ...',
+      '      tests 101-110  73.0 MB',
+      '      (4 of 11 chunks shown; every chunk is in memory.json)',
+    ]);
+    expect(report.chunks).toHaveLength(11);
   });
 
   it('says when the data is partial or unavailable', () => {

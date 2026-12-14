@@ -24,19 +24,32 @@ The run-complete block gains a memory section:
 ```
 
 When the memory retained after each chunk of tests keeps going up, it lists
-every chunk and marks where the rise started:
+the chunks and marks where to look:
 
 ```
   Memory: ⚠ retained memory growing
-    At start              12.0 MB
-    Highest sampled       96.0 MB  (during "checkout > pay by card")
-    At end (after GC)     58.0 MB  +46.0 MB
+    At start              40.1 MB
+    Highest sampled       96.0 MB  (during "orders > order detail > shows lines")
+    At end (after GC)     88.4 MB  +48.3 MB
 
-    Retained after each chunk of tests (after GC), it does not come back down:
-      tests 1-10   13.0 MB
-      tests 11-20  22.0 MB  <- starts rising here
-      tests 21-30  35.0 MB
+    Retained after each chunk of tests (after GC), the largest rise is marked:
+      tests 1-10     44.3 MB
+      ...
+      tests 61-70    54.2 MB
+      tests 71-80    68.4 MB  <- largest rise
+      ...
+      tests 201-209  88.4 MB
+      (4 of 21 chunks shown; every chunk is in memory.json)
 ```
+
+- **Largest rise**: one chunk added clearly more than the others (at least
+  twice the median rise). Its tests are the ones to look at.
+- **Starts rising here**, on the first chunk: memory rises by about the same
+  amount after every chunk, so the cause is shared by most tests, for example
+  a hook every page uses.
+
+Up to 6 chunks are listed in full. Longer lists show the first chunk, the
+marked chunk and the one before it, and the last; `memory.json` keeps them all.
 
 - **At start**: after a forced garbage collection, right before the first test.
   With `"warmup": true` it is taken after the warm-up.
@@ -72,7 +85,8 @@ The report folder gains `memory.json`, meant for scripts and AI agents:
 | `verdict` | `stable`, `growing`, `insufficient-data` or `unavailable` |
 | `baseline`, `final`, `retainedDelta` | Bytes, all read after a forced GC |
 | `highestSampled` | `{ bytes, test, atMs }`, `atMs` counted from the baseline |
-| `risingFromChunk` | The chunk where the rise started, when growing |
+| `risingFromChunk` | The marked chunk, when growing |
+| `growthPattern` | `jump` (one chunk stands out) or `steady`, when growing |
 | `chunks[]` | `{ index, from, to, tests, retainedBytes }` per chunk |
 | `perTest[]` | `{ test, startBytes, endBytes }`, no GC between them |
 

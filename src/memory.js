@@ -11,6 +11,17 @@ export const GROWTH_RULE = {
   minGrowthBytes: 5 * 1024 * 1024,
   minGrowthRatio: 0.25,
   minRisingShare: 2 / 3,
+  // A rise this many times the median rise is a jump, otherwise growth is steady.
+  jumpFactor: 2,
+};
+
+// Chunks listed in the console before it condenses; memory.json keeps them all.
+export const MAX_LISTED_CHUNKS = 6;
+
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 
 export function withPreciseMemoryArg(args = []) {
@@ -74,8 +85,9 @@ export function createMemoryTracker() {
 // by the threshold, rising in most steps. The first chunk is the reference
 // rather than the baseline: it includes loading the code of the first screens.
 export function judgeMemory({ baseline, chunks }, rule = GROWTH_RULE) {
-  if (baseline === null) return { verdict: 'unavailable', risingFromChunk: null };
-  if (chunks.length < rule.minChunks) return { verdict: 'insufficient-data', risingFromChunk: null };
+  const none = { risingFromChunk: null, growthPattern: null };
+  if (baseline === null) return { verdict: 'unavailable', ...none };
+  if (chunks.length < rule.minChunks) return { verdict: 'insufficient-data', ...none };
 
   const values = chunks.map((c) => c.retainedBytes);
   const first = values[0];
@@ -86,17 +98,24 @@ export function judgeMemory({ baseline, chunks }, rule = GROWTH_RULE) {
   for (let i = 1; i < values.length; i++) if (values[i] > values[i - 1]) rising++;
 
   if (last - first < threshold || rising / steps < rule.minRisingShare) {
-    return { verdict: 'stable', risingFromChunk: null };
+    return { verdict: 'stable', ...none };
   }
-  // Start of the run of increases that ends at the last chunk.
-  let start = values.length - 1;
-  while (start > 0 && values[start] > values[start - 1]) start--;
-  return { verdict: 'growing', risingFromChunk: chunks[start].index };
+  // The chunk whose tests added the most, when it stands out. A steady leak has
+  // rises of about the same size, so the largest one is noise: mark the start.
+  let largest = 1;
+  for (let i = 2; i < values.length; i++) {
+    if (values[i] - values[i - 1] > values[largest] - values[largest - 1]) largest = i;
+  }
+  const rises = values.slice(1).map((v, i) => v - values[i]).filter((d) => d > 0);
+  const jump = values[largest] - values[largest - 1] >= rule.jumpFactor * median(rises);
+  return jump
+    ? { verdict: 'growing', risingFromChunk: chunks[largest].index, growthPattern: 'jump' }
+    : { verdict: 'growing', risingFromChunk: chunks[0].index, growthPattern: 'steady' };
 }
 
 export function buildMemoryReport(snapshot, { outcome = 'completed' } = {}) {
   const { baseline, chunks, perTest, peak } = snapshot;
-  const { verdict, risingFromChunk } = judgeMemory(snapshot);
+  const { verdict, risingFromChunk, growthPattern } = judgeMemory(snapshot);
   const final = chunks.length > 0 ? chunks[chunks.length - 1].retainedBytes : baseline;
   return {
     schemaVersion: MEMORY_SCHEMA_VERSION,
@@ -110,6 +129,7 @@ export function buildMemoryReport(snapshot, { outcome = 'completed' } = {}) {
     final,
     retainedDelta: baseline !== null && final !== null ? final - baseline : null,
     risingFromChunk,
+    growthPattern,
     chunks,
     perTest,
   };
@@ -136,15 +156,36 @@ export function formatMemoryBlock(report) {
     lines.push(`    Highest sampled       ${mb(report.highestSampled.bytes)}${during}`);
   }
   lines.push(`    At end (after GC)     ${mb(report.final)}  ${signedMb(report.retainedDelta)}`);
-  if (report.verdict === 'growing') {
-    lines.push('', '    Retained after each chunk of tests (after GC), it does not come back down:');
-    const labels = report.chunks.map((c) => `tests ${c.from}-${c.to}`);
-    const width = Math.max(...labels.map((l) => l.length));
-    report.chunks.forEach((c, i) => {
-      const marker = c.index === report.risingFromChunk ? '  <- starts rising here' : '';
-      lines.push(`      ${labels[i].padEnd(width)}  ${mb(c.retainedBytes)}${marker}`);
-    });
-  }
+  if (report.verdict === 'growing') lines.push('', ...formatChunkList(report));
   if (report.outcome === 'interrupted') lines.push('    (partial: the run was interrupted)');
+  return lines;
+}
+
+// First chunk, the one before the marker, the marker and the last.
+function listedChunks(chunks, marked) {
+  if (chunks.length <= MAX_LISTED_CHUNKS) return chunks;
+  const at = chunks.findIndex((c) => c.index === marked);
+  const keep = new Set([0, at - 1, at, chunks.length - 1].filter((i) => i >= 0));
+  return chunks.filter((_, i) => keep.has(i));
+}
+
+function formatChunkList(report) {
+  const { chunks, risingFromChunk } = report;
+  const steady = report.growthPattern === 'steady';
+  const lines = [steady
+    ? '    Retained after each chunk of tests (after GC), rising steadily from the start:'
+    : '    Retained after each chunk of tests (after GC), the largest rise is marked:'];
+  const label = (c) => `tests ${c.from}-${c.to}`;
+  const width = Math.max(...chunks.map((c) => label(c).length));
+  const shown = listedChunks(chunks, risingFromChunk);
+  shown.forEach((c, i) => {
+    if (i > 0 && c.index !== shown[i - 1].index + 1) lines.push('      ...');
+    let marker = '';
+    if (c.index === risingFromChunk) marker = steady ? '  <- starts rising here' : '  <- largest rise';
+    lines.push(`      ${label(c).padEnd(width)}  ${mb(c.retainedBytes)}${marker}`);
+  });
+  if (shown.length < chunks.length) {
+    lines.push(`      (${shown.length} of ${chunks.length} chunks shown; every chunk is in memory.json)`);
+  }
   return lines;
 }
