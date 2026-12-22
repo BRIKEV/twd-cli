@@ -72,7 +72,9 @@ export function printContractReport(output) {
 
   const validatedCount = results.length;
 
-  if (errorCount === 0 && warningCount === 0) {
+  if (validatedCount === 0 && skipped.length > 0) {
+    console.log(yellow('No mocks matched any contract — check baseUrl and skipped mocks.'));
+  } else if (validatedCount > 0 && errorCount === 0 && warningCount === 0) {
     console.log(green('All mocks match their API contracts.'));
   }
 

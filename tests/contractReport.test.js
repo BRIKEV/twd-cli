@@ -147,6 +147,32 @@ describe('printContractReport', () => {
     expect(logs).toContain('Skipped: 1');
   });
 
+  it('warns instead of reporting success when all mocks were skipped', () => {
+    const output = {
+      results: [],
+      skipped: [
+        { alias: 'getPets', url: '/unmatched/v1/pets', reason: 'no matching contract' },
+      ],
+    };
+
+    expect(printContractReport(output)).toBe(false);
+
+    const logs = stripAnsi(consoleSpy.mock.calls.map(c => c[0]).join('\n'));
+    expect(logs).toContain('No mocks matched any contract');
+    expect(logs).not.toContain('All mocks match');
+    expect(logs).toContain('Mocks validated: 0');
+    expect(logs).toContain('Skipped: 1');
+  });
+
+  it('does not report success or a baseUrl warning when no mocks were collected', () => {
+    expect(printContractReport({ results: [], skipped: [] })).toBe(false);
+
+    const logs = stripAnsi(consoleSpy.mock.calls.map(c => c[0]).join('\n'));
+    expect(logs).not.toContain('All mocks match');
+    expect(logs).not.toContain('No mocks matched any contract');
+    expect(logs).toContain('Mocks validated: 0');
+  });
+
   it('returns false when mode is warn even with errors', () => {
     const output = {
       results: [
