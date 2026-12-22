@@ -10,6 +10,14 @@ function readContentType(responseHeaders) {
   return 'application/json';
 }
 
+function pathnameOrUrl(url) {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return url;
+  }
+}
+
 export async function loadContracts(contracts, workingDir) {
   const loaded = [];
 
@@ -62,13 +70,15 @@ export function validateMocks(collectedMocks, contracts) {
     let matched = false;
 
     for (const contract of contracts) {
-      if (!mock.url.startsWith(contract.baseUrl)) {
+      // A path-only baseUrl can match the pathname of an absolute mock URL.
+      const matchUrl = contract.baseUrl.startsWith('/') ? pathnameOrUrl(mock.url) : mock.url;
+      if (!matchUrl.startsWith(contract.baseUrl)) {
         continue;
       }
 
       const strippedUrl = contract.baseUrl === '/'
-        ? mock.url
-        : mock.url.slice(contract.baseUrl.length);
+        ? matchUrl
+        : matchUrl.slice(contract.baseUrl.length);
 
       const pathMatch = contract.validator.matchPath(strippedUrl, mock.method);
       if (!pathMatch) {

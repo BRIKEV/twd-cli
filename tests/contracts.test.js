@@ -133,6 +133,53 @@ describe('validateMocks', () => {
     expect(output.results[0].matchedPath).toBe('/v1/pets/{petId}');
   });
 
+  it.each([
+    ['/api', 'http://localhost:3001/api/v1/pets'],
+    ['/', 'http://localhost:3001/v1/pets'],
+    ['/api', 'http://localhost:3001/api/v1/pets?limit=1'],
+    ['http://localhost:3001/api', 'http://localhost:3001/api/v1/pets'],
+  ])('matches baseUrl %s against absolute mock URL %s', async (baseUrl, url) => {
+    const contracts = await loadContracts(
+      [{ source: './tests/fixtures/petstore-3.0.json', baseUrl }],
+      path.resolve(__dirname, '..'),
+    );
+    const mocks = new Map([['getPets', {
+      alias: 'getPets',
+      url,
+      method: 'GET',
+      status: 200,
+      response: [{ id: 1, name: 'Fido' }],
+      urlRegex: false,
+    }]]);
+
+    const output = validateMocks(mocks, contracts);
+
+    expect(output.results).toHaveLength(1);
+    expect(output.results[0].url).toBe(url);
+    expect(output.results[0].matchedPath).toBe('/v1/pets');
+    expect(output.results[0].validation.valid).toBe(true);
+    expect(output.skipped).toHaveLength(0);
+  });
+
+  it('skips an absolute mock URL whose path does not match baseUrl', () => {
+    const url = 'http://localhost:3001/external/v1/pets';
+    const mocks = new Map([['getPets', {
+      alias: 'getPets',
+      url,
+      method: 'GET',
+      status: 200,
+      response: [{ id: 1, name: 'Fido' }],
+      urlRegex: false,
+    }]]);
+
+    const output = validateMocks(mocks, loadedContracts);
+
+    expect(output.results).toHaveLength(0);
+    expect(output.skipped).toEqual([
+      { alias: 'getPets', url, reason: 'no matching contract' },
+    ]);
+  });
+
   it('skips urlRegex mocks', () => {
     const mocks = new Map();
     mocks.set('updateOrder', {
