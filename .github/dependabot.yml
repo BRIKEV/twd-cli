@@ -4,6 +4,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     groups:
       # coverage-v8 peers on the exact vitest version, so they must move together
       vitest:
@@ -14,6 +16,8 @@ updates:
     directory: "/test-example-app"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
   # "/" covers .github/workflows. The glob covers composite actions under
   # .github/actions, which pin versioned actions Dependabot would otherwise miss.
   - package-ecosystem: "github-actions"
@@ -22,3 +26,5 @@ updates:
       - "/.github/actions/*"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
