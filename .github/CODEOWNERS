@@ -1,0 +1,14 @@
+# Files that run in CI or in the release, the actions other repos use, and the
+# rules for contributions. A change here needs a review from a code owner.
+# The CLI code (bin/, src/, tests/, docs/) only needs the normal review.
+
+/.github/                 @kevinccbsg
+/.claude/                 @kevinccbsg
+/AGENTS.md                @kevinccbsg
+/CLAUDE.md                @kevinccbsg
+/CONTRIBUTING.md          @kevinccbsg
+/vitest.config.js         @kevinccbsg
+
+# No leading slash: these also match test-example-app.
+package.json              @kevinccbsg
+package-lock.json         @kevinccbsg
