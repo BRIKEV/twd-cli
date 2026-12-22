@@ -10,7 +10,7 @@ inputs:
     required: false
     default: '.'
   cli-version:
-    description: 'twd-cli version to run. Pinned by default so an unchanged action gives an unchanged recording. Bumped with each release — see CLAUDE.md.'
+    description: 'twd-cli version to run. Pinned by default so an unchanged action gives an unchanged recording. Bumped with each release — see AGENTS.md.'
     required: false
     default: '1.15.0'
   changed-since:

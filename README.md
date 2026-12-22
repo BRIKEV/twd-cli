@@ -11,6 +11,7 @@ CI/CD runner for [TWD (Test while developing)](https://brikev.github.io/twd/). I
 - [Beta features](#beta-features): sharding and layout snapshots
 - [How It Works](#how-it-works)
 - [Requirements](#requirements)
+- [Contributing](#contributing)
 
 ## Installation
 
@@ -684,3 +685,7 @@ These work, but their behaviour may still change between minor versions.
   On Ubuntu CI runners, install a build of 8.x rather than the packaged one.
   `twd-cli` probes the capability, not the version number, so a future ffmpeg
   that drops the flag is caught too.
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](https://github.com/BRIKEV/twd-cli/blob/main/CONTRIBUTING.md) first; if you use an AI agent, it must follow the `/contributing` skill described there.
