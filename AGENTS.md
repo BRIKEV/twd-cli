@@ -175,6 +175,10 @@ check in the action** — that lives in the CLI preflight, so every user gets it
 and not only Actions users. The bundled build is Linux-only; other runners get a
 warning and skip.
 
+`record` installs its `cli-version` in `$RUNNER_TEMP`, outside the project, and
+runs that copy and its puppeteer by path. Do not go back to `npx`: it fails in
+pnpm projects, and in projects whose `devEngines` name another package manager.
+
 `clip-count: 0` is a success, not a failure: a branch that changed no tests has
 nothing to record. That is why the upload step is skipped at zero rather than
 running with `if-no-files-found: error`.
