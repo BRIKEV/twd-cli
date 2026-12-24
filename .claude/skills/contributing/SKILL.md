@@ -1,6 +1,6 @@
 ---
 name: contributing
-description: Use when adding a feature, fixing a bug or changing behavior in the twd-cli repo, from the GitHub issue to the pull request, or when the user invokes /contributing with an issue number or URL. Required for every AI-assisted contribution.
+description: Use when adding a feature, fixing a bug, changing behavior, or doing a docs or chore change in the twd-cli repo, from the GitHub issue to the pull request, or when the user invokes /contributing with an issue number or URL. Required for every AI-assisted contribution.
 argument-hint: <issue number or URL>
 metadata:
   internal: true
@@ -18,7 +18,7 @@ Built to run on its own: once the issue is approved (phase 1), go through to the
 
 ## Hard rules
 
-1. No implementation before a test that you have seen fail.
+1. No implementation before a test that you have seen fail. Docs and chore changes have no new behavior to test: see [Kinds of change](#kinds-of-change).
 2. Never make a test pass by changing the test: no weaker assertion, no `skip`, no longer timeout, no snapshot update to match the code. If a test is really wrong, stop and report why.
 3. The diff contains what the issue asks for and nothing else: no refactors, no reformatting, no new dependencies, no version bump, no `CHANGELOG.md` entry.
 4. Never push to `main`, merge a PR, create a tag or a release, or publish to npm.
@@ -37,6 +37,22 @@ CI pipelines run this CLI, so these are public contracts. Change one only if the
 - the inputs and outputs of the actions in `.github/actions/`.
 
 A new option is off by default, and a run without it stays exactly as it was.
+
+## Kinds of change
+
+Every change goes through the phases below. The kind decides the branch, the PR title and which phases to skip:
+
+| Kind | Branch and title | Skip |
+|---|---|---|
+| Feature or behavior change | `feat/<slug>`, `feat(scope): ...` | Nothing |
+| Bug fix | `fix/<slug>`, `fix(scope): ...` | Nothing |
+| Docs only | `docs/<slug>`, `docs: ...` | Phases 3 and 4. In phase 6, skip the commands and only read the diff |
+| Chore: tooling, CI, cleanup with no change in behavior | `chore/<slug>`, `chore: ...` | Phase 3, phase 4 if `bin/` and `src/` do not change, and phase 5 unless a page describes what changed |
+
+- If someone running the CLI or its actions would notice the change, it is a feature or a fix, whatever the issue calls it.
+- **Docs:** run every command and config example you add, and say in the PR where. `test-example-app` works for most of them.
+- **Chore:** run all the checks of phase 6, and say in the PR how you know that the behavior is the same.
+- In the PR checklist, leave the boxes that do not apply unticked and say why, like "docs only".
 
 ## Phases
 
@@ -59,7 +75,7 @@ Read the code and the existing tests of the area. Decide which files to touch, w
 - Small doubts: decide, and note it for the "Decisions" section of the PR.
 - Stop and report only if the issue contradicts the code, leaves a public contract undecided, or the change grows well past the size it describes. Suggest a comment for the issue.
 
-Branch from an up-to-date `main`: `feat/<slug>` or `fix/<slug>`.
+Branch from an up-to-date `main`, with the name from [Kinds of change](#kinds-of-change).
 
 ### 3. Tests first, then code
 
@@ -117,7 +133,9 @@ Then read the whole diff (`git diff main`) as a reviewer would and remove every 
 
 - Commit with Conventional Commits. The PR title uses the same format, because PRs are squashed: `fix(contracts): match path-only base URLs`.
 - Push the branch to the contributor's fork and open the PR against `BRIKEV/twd-cli` `main`.
-- The body is `.github/pull_request_template.md`, filled in. Keep its sections and their order, and delete the comments.
+- The body is `.github/pull_request_template.md`, filled in. Keep its sections and their order, and delete its comments.
+- Fill in the "AI assistance" line with the tool you used.
+- End the body with `<!-- contrib -->`. It does not show in the PR, and it tells the maintainer that this skill was followed.
 
 A reviewer should understand the PR in one minute:
 

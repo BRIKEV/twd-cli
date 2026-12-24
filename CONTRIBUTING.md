@@ -21,7 +21,7 @@ npm ci
 npm run test:ci
 ```
 
-Work on a branch, never on `main`: `git checkout -b feat/my-feature` or `fix/my-bugfix`.
+Work on a branch, never on `main`: `git checkout -b feat/my-feature`, or `fix/`, `docs/` or `chore/`.
 
 ## Tests
 
@@ -58,7 +58,7 @@ The CLI opens `http://localhost:5173`, so check that no other app is using that 
 ## Pull requests
 
 - **A short description**: fill in the [template](.github/pull_request_template.md) with the issue, why the change is needed, what changed and how to test it. A reviewer should understand the PR in one minute.
-- **Tests are required**: pull requests without tests will not be reviewed.
+- **Tests are required**: features and fixes without tests will not be reviewed.
 - **Only what the issue asks for**: no unrelated refactors, formatting or dependency changes. Leave the version and `CHANGELOG.md` to the release.
 - **Do not break existing pipelines**: flags, config keys, exit codes, `run.json` and the action inputs are public. New options are off by default.
 - **Docs**: a new flag or config key needs its entry in `README.md` and in `src/usage.js`. Keep it short and in one place.
@@ -68,7 +68,7 @@ The CLI opens `http://localhost:5173`, so check that no other app is using that 
 
 AI tools are welcome, with these rules:
 
-1. **Use the `contributing` skill**: it is required for every AI-assisted feature, fix or behavior change. In Claude Code, run `/contributing <issue number>`. With any other agent, tell it to follow [`.claude/skills/contributing/SKILL.md`](.claude/skills/contributing/SKILL.md) (agents that read [AGENTS.md](AGENTS.md) are sent there). It guides the work from the issue to the PR.
+1. **Use the `contributing` skill**: it is required for every AI-assisted contribution, docs and chores included. In Claude Code, run `/contributing <issue number>`. With any other agent, tell it to follow [`.claude/skills/contributing/SKILL.md`](.claude/skills/contributing/SKILL.md) (agents that read [AGENTS.md](AGENTS.md) are sent there). It guides the work from the issue to the PR.
 2. **Issue-first**: no code before the issue is approved, as described in [Before you start](#before-you-start).
 3. **Say what was checked**: the PR lists what was run and what was not.
 4. **Transparency**: mention the tool you used in the PR checklist.
