@@ -395,7 +395,7 @@ If `url` already answers, that server is used and left running. Otherwise `comma
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `command` | required | Shell command that starts the server, run in the current directory. It has to keep running, not go to the background |
+| `command` | required | Shell command that starts the server, run in the current directory. Binaries in `node_modules/.bin` are found, as in an npm script. It has to keep running, not go to the background |
 | `timeout` | `60000` | How long to wait, in ms, for `url` to answer |
 
 If the command stops early or `url` never answers, the run exits 1 and prints the last lines of the server's output. With Vite, add `--strictPort` so a busy port is an error instead of a move to another port.

@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import http from 'node:http';
 import net from 'node:net';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
@@ -110,6 +113,26 @@ describe('startWebServer', () => {
     await server.stop();
     expect(await answers(url)).toBe(false);
   });
+
+  it.each([['the project', '.'], ['a parent folder', 'apps/web']])(
+    'finds a command installed in node_modules/.bin of %s',
+    async (_where, cwd) => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'twd-web-server-'));
+      try {
+        const bin = path.join(root, 'node_modules/.bin');
+        fs.mkdirSync(bin, { recursive: true });
+        fs.mkdirSync(path.join(root, cwd), { recursive: true });
+        fs.writeFileSync(path.join(bin, 'twd-fake-server'), `#!/bin/sh\nexec ${serverCommand(port)}\n`, { mode: 0o755 });
+        vi.spyOn(process, 'cwd').mockReturnValue(path.join(root, cwd));
+
+        server = await start('twd-fake-server');
+
+        expect(server.started).toBe(true);
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
 
   it('stops the processes under the command too', async () => {
     // The shell stays as the parent of a server that is not its last command.

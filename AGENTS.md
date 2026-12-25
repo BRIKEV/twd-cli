@@ -80,6 +80,7 @@ The numeric guards on the two recording flags differ **on purpose**, so do not h
 - **Its signal handlers must be registered before the browser launches.** The server runs in its own process group, so Ctrl+C never reaches it, and puppeteer answers SIGINT with `process.exit(130)`, which skips the `finally`. The `exit` listener is what kills the group then.
 - **A server that was already up is never stopped**, and no signal handler is registered for it.
 - **`stop()` waits for the child's `close`, not `exit`**: `exit` is only the shell, `close` means every process holding the output pipes is gone.
+- **`node_modules/.bin` of the current folder and its parents is put first in the command's `PATH`**, as npm does for scripts. The composite actions run the twd-cli binary directly, so without it a bare `vite` works under `npx` and fails in CI.
 - **`webServerMs` is never part of `durationMs` or `testsMs`**: `Duration` starts at the navigation, as it always has, so adding the key must not look like slower tests. It is stored per shard and copied to the run header for a single-shard report only, and is absent when the server was already up.
 
 **`src/memory.js`**: `--memory` (beta). One source for every number, `performance.memory.usedJSHeapSize`, with `--enable-precise-memory-info` appended to `puppeteerArgs` only under the flag. Load-bearing details:

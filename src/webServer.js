@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
 const DEFAULT_TIMEOUT = 60000;
@@ -63,9 +64,24 @@ function killTree(pid, signal) {
   }
 }
 
+// Like npm scripts: node_modules/.bin of this folder and its parents come first,
+// so a bare "vite" also works when twd-cli was not started through npx.
+function commandEnv() {
+  // Windows spells it "Path", and a copy of process.env is case-sensitive.
+  const key = Object.keys(process.env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
+  const dirs = [];
+  for (let dir = process.cwd(); ; dir = path.dirname(dir)) {
+    dirs.push(path.join(dir, 'node_modules', '.bin'));
+    if (dir === path.dirname(dir)) break;
+  }
+  if (process.env[key]) dirs.push(process.env[key]);
+  return { ...process.env, [key]: dirs.join(path.delimiter) };
+}
+
 function launch(command) {
   const child = spawn(command, {
     shell: true,
+    env: commandEnv(),
     detached: !isWindows,
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
