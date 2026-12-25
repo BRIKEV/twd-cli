@@ -1,5 +1,6 @@
 {
   "url": "http://localhost:5173",
+  "webServer": { "command": "npm run dev", "timeout": 60000 },
   "timeout": 10000,
   "navigationTimeout": 30000,
   "coverage": true,

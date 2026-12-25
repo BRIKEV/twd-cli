@@ -25,6 +25,11 @@ vi.mock('../src/contractReport.js', () => ({
 vi.mock('../src/changedTests.js', () => ({
   resolveChangedTitles: vi.fn(),
 }));
+// parseWebServer stays real; starting a process is covered in webServer.test.js.
+vi.mock('../src/webServer.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  startWebServer: vi.fn(),
+}));
 vi.mock('../src/snapshotReport.js', () => ({
   clearFailureCaptures: vi.fn(),
   listFailureCaptures: vi.fn(() => []),
@@ -51,6 +56,7 @@ import { loadConfig } from '../src/config.js';
 import { loadContracts, validateMocks } from '../src/contracts.js';
 import { printContractReport } from '../src/contractReport.js';
 import { resolveChangedTitles } from '../src/changedTests.js';
+import { startWebServer } from '../src/webServer.js';
 import { clearFailureCaptures, listFailureCaptures } from '../src/snapshotReport.js';
 import { assertFfmpegCapable, transcodeForPlayback, holdOpeningFrame, holdFinalFrame } from '../src/recorder.js';
 
@@ -3519,5 +3525,91 @@ describe('runTests --memory', () => {
 
   it('refuses --repeat from a direct caller', async () => {
     await expect(runTests({ memory: true, repeat: 3 })).rejects.toThrow('--memory cannot be combined with --repeat');
+  });
+});
+
+describe('runTests with webServer', () => {
+  const handlers = [{ id: '1', name: 'test1', type: 'test' }];
+  let stop;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stop = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(startWebServer).mockResolvedValue({ started: true, readyMs: 5, stop });
+    vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, webServer: { command: 'npm run dev' } });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const launchWith = (testStatus) => {
+    const browser = createMockBrowser(createMockPage({ handlers, testStatus }));
+    vi.mocked(puppeteer.launch).mockResolvedValue(browser);
+    return browser;
+  };
+
+  it('starts the server before the browser and stops it after', async () => {
+    const browser = launchWith([{ id: '1', status: 'pass' }]);
+
+    expect(await runTests()).toBe(false);
+
+    expect(startWebServer).toHaveBeenCalledWith({
+      url: 'http://localhost:5173',
+      webServer: { command: 'npm run dev', timeout: 60000 },
+    });
+    const [started] = vi.mocked(startWebServer).mock.invocationCallOrder;
+    expect(started).toBeLessThan(vi.mocked(puppeteer.launch).mock.invocationCallOrder[0]);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(stop.mock.invocationCallOrder[0]).toBeGreaterThan(browser.close.mock.invocationCallOrder[0]);
+  });
+
+  it('stops the server when a test fails', async () => {
+    launchWith([{ id: '1', status: 'fail', error: 'boom' }]);
+    expect(await runTests()).toBe(true);
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops the server when the run crashes', async () => {
+    vi.mocked(puppeteer.launch).mockRejectedValue(new Error('no browser'));
+    await expect(runTests()).rejects.toThrow('no browser');
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops the server when no test matches the filter', async () => {
+    launchWith([]);
+    expect(await runTests({ testFilters: ['nope'] })).toBe(true);
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('never launches the browser when the server fails to start', async () => {
+    vi.mocked(startWebServer).mockRejectedValue(
+      Object.assign(new Error('"npm run dev" exited'), { name: 'WebServerError', reason: 'exit', exitCode: 1, output: ['port in use'] })
+    );
+    await expect(runTests()).rejects.toThrow('exited');
+    expect(puppeteer.launch).not.toHaveBeenCalled();
+    expect(console.error.mock.calls.flat().join('\n')).toContain('port in use');
+  });
+
+  it('refuses a bad webServer before starting anything', async () => {
+    vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig, webServer: 'npm run dev' });
+    await expect(runTests()).rejects.toThrow('"webServer" in twd.config.json');
+    expect(startWebServer).not.toHaveBeenCalled();
+    expect(puppeteer.launch).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing when --changed-since finds no tests', async () => {
+    vi.mocked(resolveChangedTitles).mockReturnValue({ titles: [] });
+    expect(await runTests({ changedSince: 'main' })).toBe(false);
+    expect(startWebServer).not.toHaveBeenCalled();
+  });
+
+  it('starts nothing without the key', async () => {
+    vi.mocked(loadConfig).mockReturnValue({ ...defaultMockConfig });
+    launchWith([{ id: '1', status: 'pass' }]);
+    await runTests();
+    expect(startWebServer).not.toHaveBeenCalled();
   });
 });
