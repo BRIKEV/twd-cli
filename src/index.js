@@ -148,6 +148,8 @@ export async function runTests(options = {}) {
   let appReadyMs = null;
   // Time spent loading the lazy screens before the tests. null without a warm-up.
   let warmupMs = null;
+  // Time the dev server took to answer. null unless twd-cli started it.
+  let webServerMs = null;
   let partialStatus = [];
   let partialHandlers = [];
   let recorder = null;
@@ -212,6 +214,7 @@ export async function runTests(options = {}) {
         endedAt: Date.now(),
         appReadyMs,
         warmupMs,
+        webServerMs,
         allTestIds,
         filteredIds,
         filters: testFilters,
@@ -365,7 +368,10 @@ export async function runTests(options = {}) {
 
     // Before the browser: a server that cannot start needs no Chrome, and its
     // signal handlers have to run ahead of puppeteer's, which exit at once.
-    if (webServer) server = await startWebServer({ url: config.url, webServer });
+    if (webServer) {
+      server = await startWebServer({ url: config.url, webServer });
+      if (server.started) webServerMs = server.readyMs;
+    }
 
     browser = await puppeteer.launch({
       headless: config.headless,
@@ -1064,6 +1070,7 @@ export async function runTests(options = {}) {
       durationMs,
       appReadyMs,
       warmupMs,
+      webServerMs,
       notRun,
       stoppedEarly,
       maxFailures: config.maxFailures,
@@ -1090,6 +1097,7 @@ export async function runTests(options = {}) {
         durationMs,
         appReadyMs,
         warmupMs,
+        webServerMs,
         reportPath,
         cpuThrottle: throttleRate,
         repeat: repeating ? repeatCount : null,

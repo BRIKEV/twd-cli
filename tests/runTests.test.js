@@ -3566,6 +3566,27 @@ describe('runTests with webServer', () => {
     expect(stop.mock.invocationCallOrder[0]).toBeGreaterThan(browser.close.mock.invocationCallOrder[0]);
   });
 
+  const output = () => console.log.mock.calls.flat().join('\n');
+  const savedRun = () => JSON.parse(
+    vi.mocked(fs.writeFileSync).mock.calls.find(([file]) => String(file).endsWith('run.json'))[1]
+  ).run;
+
+  it('reports how long the server took to start', async () => {
+    vi.mocked(startWebServer).mockResolvedValue({ started: true, readyMs: 8_200, stop });
+    launchWith([{ id: '1', status: 'pass' }]);
+    await runTests();
+    expect(output()).toContain('Dev server start: 8.2s (not in Duration)');
+    expect(savedRun().webServerMs).toBe(8_200);
+  });
+
+  it('reports no start time for a server that was already running', async () => {
+    vi.mocked(startWebServer).mockResolvedValue({ started: false, readyMs: 0, stop });
+    launchWith([{ id: '1', status: 'pass' }]);
+    await runTests();
+    expect(output()).not.toContain('Dev server start');
+    expect(savedRun()).not.toHaveProperty('webServerMs');
+  });
+
   it('stops the server when a test fails', async () => {
     launchWith([{ id: '1', status: 'fail', error: 'boom' }]);
     expect(await runTests()).toBe(true);

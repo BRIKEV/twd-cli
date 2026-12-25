@@ -38,6 +38,13 @@ describe('renderMarkdown', () => {
     expect(md).toContain('| 3 | 0 | 0 | 12.4s | 5.0s | 3.0s | 4.4s |');
   });
 
+  it('adds a dev server column before the duration when twd-cli started it', () => {
+    expect(renderMarkdown(report())).not.toContain('Dev server start');
+    const md = renderMarkdown(report({ appReadyMs: 5_000, webServerMs: 8_200 }));
+    expect(md).toContain('| Passed | Failed | Skipped | Dev server start | Duration | App ready | Tests |');
+    expect(md).toContain('| 3 | 0 | 0 | 8.2s | 12.4s | 5.0s | 7.4s |');
+  });
+
   it('adds a contracts column only when contracts are configured', () => {
     expect(renderMarkdown(report())).not.toContain('Contracts');
     const md = renderMarkdown(report({ contracts: { results: [contractResult()] } }));

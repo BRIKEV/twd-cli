@@ -53,7 +53,10 @@ function verdict(report) {
   const split = typeof run.appReadyMs === 'number'
     ? ` (app ready ${esc((run.appReadyMs / 1000).toFixed(1))}s${warmup}, tests ${esc((Math.max(0, run.durationMs - run.appReadyMs - (warmedUp ? run.warmupMs : 0)) / 1000).toFixed(1))}s)`
     : '';
-  stats.push(`<span class="muted">${esc((run.durationMs / 1000).toFixed(1))}s${split} · ${esc(run.url)} · ${esc(run.startedAt)}</span>`);
+  const server = typeof run.webServerMs === 'number'
+    ? `dev server start ${esc((run.webServerMs / 1000).toFixed(1))}s + `
+    : '';
+  stats.push(`<span class="muted">${server}${esc((run.durationMs / 1000).toFixed(1))}s${split} · ${esc(run.url)} · ${esc(run.startedAt)}</span>`);
   return `<div class="verdict"><span class="badge ${esc(outcome)}">${esc(String(outcome).toUpperCase())}</span><div class="stats">${stats.join('')}</div></div>`;
 }
 

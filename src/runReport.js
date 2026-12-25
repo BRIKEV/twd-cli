@@ -52,6 +52,7 @@ export function buildRunReport({
   endedAt,
   appReadyMs = null,
   warmupMs = null,
+  webServerMs = null,
   allTestIds,
   filteredIds = null,
   filters = [],
@@ -103,6 +104,7 @@ export function buildRunReport({
         durationMs: endedAt - startedAt,
         ...(typeof appReadyMs === 'number' ? { appReadyMs } : {}),
         ...(typeof warmupMs === 'number' ? { warmupMs } : {}),
+        ...(typeof webServerMs === 'number' ? { webServerMs } : {}),
         executed,
         notRun,
         // Merged reports do not record which shard ran a test, so the per-shard
@@ -194,7 +196,9 @@ export function finalizeReport(report) {
   const ends = report.shards.map((s) => Date.parse(s.endedAt));
   const startedAt = Math.min(...starts);
   const endedAt = Math.max(...ends);
-  const { appReadyMs: _staleReady, warmupMs: _staleWarmup, testsMs: _staleTests, ...runHeader } = report.run;
+  const {
+    appReadyMs: _staleReady, warmupMs: _staleWarmup, testsMs: _staleTests, webServerMs: _staleServer, ...runHeader
+  } = report.run;
   const warmupMs = report.shards.length === 1 && typeof report.shards[0].warmupMs === 'number'
     ? report.shards[0].warmupMs
     : null;
@@ -209,6 +213,10 @@ export function finalizeReport(report) {
       startedAt: new Date(startedAt).toISOString(),
       endedAt: new Date(endedAt).toISOString(),
       durationMs: endedAt - startedAt,
+      // Spent before startedAt, so it is never part of durationMs or testsMs.
+      ...(report.shards.length === 1 && typeof report.shards[0].webServerMs === 'number'
+        ? { webServerMs: report.shards[0].webServerMs }
+        : {}),
       // Single run only. Shards boot in parallel, so a merged report keeps the
       // value per shard and has no run-level one. Re-derived on every call,
       // because merge passes the first shard's run header through here.

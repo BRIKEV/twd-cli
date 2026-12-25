@@ -106,6 +106,22 @@ describe('buildRunReport', () => {
     expect(report.run).not.toHaveProperty('warmupMs');
   });
 
+  it('stores webServerMs without touching the duration or its split', () => {
+    const report = build({ appReadyMs: 1_200, webServerMs: 8_000 });
+    expect(report.shards[0].webServerMs).toBe(8_000);
+    expect(report.run).toMatchObject({ webServerMs: 8_000, durationMs: 3_500, testsMs: 2_300 });
+  });
+
+  it('keeps webServerMs when the run broke before the app was ready', () => {
+    expect(build({ webServerMs: 8_000 }).run.webServerMs).toBe(8_000);
+  });
+
+  it('omits webServerMs when twd-cli started no server', () => {
+    const report = build({ appReadyMs: 1_200 });
+    expect(report.shards[0]).not.toHaveProperty('webServerMs');
+    expect(report.run).not.toHaveProperty('webServerMs');
+  });
+
   it('keeps each test\'s durationMs on its row', () => {
     const report = build({ tests: [{ id: 't1', status: 'pass', durationMs: 840 }] });
     expect(report.tests[0].durationMs).toBe(840);

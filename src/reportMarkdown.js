@@ -43,6 +43,10 @@ function table(report) {
     cols.push('Contracts');
     cells.push(`${c.passed} ✓ · ${c.errors} ✕ · ${c.warnings} ⚠`);
   }
+  if (typeof run.webServerMs === 'number') {
+    cols.push('Dev server start');
+    cells.push(`${(run.webServerMs / 1000).toFixed(1)}s`);
+  }
   cols.push('Duration');
   cells.push(`${(run.durationMs / 1000).toFixed(1)}s`);
   if (typeof run.appReadyMs === 'number') {

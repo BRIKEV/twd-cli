@@ -260,6 +260,18 @@ appeared, and `Tests` is the rest. In `run.json` they are `run.appReadyMs` and
 per shard, under `shards[].appReadyMs`, and shows only the total duration. Under
 `--repeat` it includes every reload.
 
+When [`webServer`](#starting-the-dev-server) started the server, its start time
+has its own line, because it happens before `Duration` begins:
+
+```
+  Dev server start: 8.2s (not in Duration)
+  Duration: 41.7s
+```
+
+It is `run.webServerMs` in `run.json` (per shard in a merged report). Moving the
+start into `twd-cli run` makes that CI step longer by about this much, and
+removes it from the step that did it before.
+
 Each test row in `run.json` also has `durationMs`, the time that test took with
 its hooks and every attempt, and `index.html` shows it in the all-tests list.
 Compare it between a local run and CI, or between a test run alone and in the
