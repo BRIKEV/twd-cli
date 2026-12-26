@@ -518,8 +518,8 @@ skips, so install ffmpeg 8+ yourself there.
 #### Reference workflow
 
 Recording is triggered by a label here, but that part is policy: record every PR
-to `main` if you prefer. The trigger, the PR comment and the dev server stay in
-your workflow rather than the action, exactly as they do for `run`:
+to `main` if you prefer. The trigger and the PR comment stay in your workflow, and
+[`webServer`](#starting-the-dev-server) starts the app:
 
 ```yaml
 name: Record a PR's tests
@@ -541,9 +541,6 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: |
-          nohup npm run dev > vite.log 2>&1 &
-          npx wait-on http://localhost:5173
       - uses: BRIKEV/twd-cli/.github/actions/record@main
         id: rec
         continue-on-error: true  # a clip is optional; the PR it describes is not
