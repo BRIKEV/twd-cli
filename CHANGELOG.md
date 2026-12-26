@@ -1,3 +1,19 @@
+## <small>1.16.0 (2026-12-26)</small>
+
+* feat(run): `"webServer": { "command": "npm run dev" }` in `twd.config.json` starts the dev server when `url` does not answer, waits for it, and stops it when the run ends, also on failure or Ctrl+C. A server that is already up is used and left running. `timeout` (default `60000` ms) limits the wait. The same command now works on a laptop, in CI and for an AI agent, with no step to start and poll the server (#93, #94)
+* feat(run): a command that exits early, or a `url` that never answers, stops the run before the browser launches and prints the last lines of the server's output. The connection refused error suggests `webServer` when it is not set (#94)
+* feat(report): the time the server took to start has its own line, `Dev server start: 0.8s (not in Duration)`, its own column in `summary.md` and `index.html`, and `run.webServerMs` in `run.json`. A merged report keeps it per shard (#94)
+* fix(action): the `record` action no longer uses `npx`, so it works in pnpm projects and in projects whose `devEngines` name another package manager. It installs its `cli-version` outside the project, with the Chrome that version expects (#91)
+* fix(contracts): a path-only `baseUrl` such as `/api` also matches mocks declared with an absolute URL, and a run where every mock was skipped warns instead of reporting success (#86)
+* chore(deps): puppeteer 26.0.0 to 26.2.0, which rolls Chrome to 160 (#81)
+* note: the command gets the environment of `twd-cli run`. If CI started the server with a script that sets variables, such as `VITE_COVERAGE=true`, set them on the test step. `webServer` has not been tested on Windows
+
+Without `webServer` a run behaves as before, except for the extra line in the
+connection refused error. `Duration` still starts when the page is opened, so
+adding the key does not make the tests look slower.
+
+The action's `cli-version` default moves to 1.16.0.
+
 ## <small>1.15.0 (2026-12-14)</small>
 
 * feat(run): `--memory` (beta) measures the app's JS heap while the suite runs. The heap is read after a forced garbage collection right before the first test (after the warm-up when `warmup` is on), at the start and end of every test, and after a forced garbage collection at the end of every chunk. The run-complete block gains a `Memory:` section with the heap at start, the highest sampled value and the test running then, and the heap retained at the end with its difference from the start. Every number comes from `performance.memory`, with Chrome launched with `--enable-precise-memory-info`. See `docs/memory.md` (#78, #79)

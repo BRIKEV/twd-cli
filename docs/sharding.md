@@ -30,7 +30,8 @@ if anything failed anywhere.
 
 ## A complete workflow
 
-This runs as-is. The bundled action installs Chrome, runs the shard, and uploads
+This runs as-is with [`webServer`](../README.md#starting-the-dev-server) in
+`twd.config.json`, so each shard starts the app itself. The bundled action installs Chrome, runs the shard, and uploads
 its report under the name `merge` expects.
 
 ```yaml
@@ -59,11 +60,6 @@ jobs:
           cache: npm
 
       - run: npm ci
-
-      - name: Start the dev server
-        run: |
-          nohup npm run dev > dev.log 2>&1 &
-          npx wait-on http://localhost:5173 --timeout 60000
 
       - name: Run this shard
         uses: BRIKEV/twd-cli/.github/actions/run@main
