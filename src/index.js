@@ -25,6 +25,7 @@ import {
 import { clearFailureCaptures, listFailureCaptures } from './snapshotReport.js';
 import { cliVersion } from './version.js';
 import { lazyEntriesUrl, warmUpLazyEntries } from './warmup.js';
+import { parseWebServer, startWebServer } from './webServer.js';
 import {
   createMemoryTracker, settledHeap, buildMemoryReport, withPreciseMemoryArg,
 } from './memory.js';
@@ -140,12 +141,15 @@ export async function runTests(options = {}) {
   const repeating = repeatCount > 1;
   const sharded = Boolean(shard);
   let browser;
+  let server = null;
   let config;
   let startedAt = null;
   // Time spent loading the app, --repeat reloads included. null until ready.
   let appReadyMs = null;
   // Time spent loading the lazy screens before the tests. null without a warm-up.
   let warmupMs = null;
+  // Time the dev server took to answer. null unless twd-cli started it.
+  let webServerMs = null;
   let partialStatus = [];
   let partialHandlers = [];
   let recorder = null;
@@ -210,6 +214,7 @@ export async function runTests(options = {}) {
         endedAt: Date.now(),
         appReadyMs,
         warmupMs,
+        webServerMs,
         allTestIds,
         filteredIds,
         filters: testFilters,
@@ -323,6 +328,7 @@ export async function runTests(options = {}) {
     // bad one only fails the runs nobody passes a flag to, which is CI.
     const configThrottle = parseCpuThrottle(config.cpuThrottle ?? 1, '"cpuThrottle" in twd.config.json');
     throttleRate = cpuThrottle ?? configThrottle;
+    const webServer = parseWebServer(config.webServer);
 
     // Resolved before anything else, including the ffmpeg probe: a branch that
     // changed no tests then needs neither a browser, nor a dev server, nor
@@ -358,6 +364,13 @@ export async function runTests(options = {}) {
       console.log('Skipping contract validation (--repeat).');
     } else if (contractsConfigured) {
       contractValidators = await loadContracts(config.contracts, workingDir);
+    }
+
+    // Before the browser: a server that cannot start needs no Chrome, and its
+    // signal handlers have to run ahead of puppeteer's, which exit at once.
+    if (webServer) {
+      server = await startWebServer({ url: config.url, webServer });
+      if (server.started) webServerMs = server.readyMs;
     }
 
     browser = await puppeteer.launch({
@@ -1057,6 +1070,7 @@ export async function runTests(options = {}) {
       durationMs,
       appReadyMs,
       warmupMs,
+      webServerMs,
       notRun,
       stoppedEarly,
       maxFailures: config.maxFailures,
@@ -1083,6 +1097,7 @@ export async function runTests(options = {}) {
         durationMs,
         appReadyMs,
         warmupMs,
+        webServerMs,
         reportPath,
         cpuThrottle: throttleRate,
         repeat: repeating ? repeatCount : null,
@@ -1108,5 +1123,7 @@ export async function runTests(options = {}) {
     }
     if (browser) await browser.close();
     throw error;
+  } finally {
+    await server?.stop();
   }
 }

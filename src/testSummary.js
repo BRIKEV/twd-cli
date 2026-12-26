@@ -46,6 +46,7 @@ export function formatRunComplete({
   durationMs,
   appReadyMs = null,
   warmupMs = null,
+  webServerMs = null,
   notRun = 0,
   stoppedEarly = false,
   maxFailures,
@@ -76,6 +77,9 @@ export function formatRunComplete({
     const cells = shards.map((s) => `${s.index} ${s.failed > 0 ? '✗' : '✓'}${s.executed}`);
     lines.push(`  Shards: ${cells.join(' | ')}`);
   } else {
+    if (typeof webServerMs === 'number') {
+      lines.push(`  Dev server start: ${(webServerMs / 1000).toFixed(1)}s (not in Duration)`);
+    }
     lines.push(`  Duration: ${duration}s`);
     // A line of its own, so the Duration line above never changes.
     if (typeof appReadyMs === 'number') {

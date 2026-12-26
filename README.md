@@ -198,6 +198,7 @@ Create a `twd.config.json` file in your project root:
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `url` | string | `"http://localhost:5173"` | The URL of your development server |
+| `webServer` | object | none | How to start the dev server when `url` does not answer, e.g. `{ "command": "npm run dev" }`. See [Starting the dev server](#starting-the-dev-server) |
 | `timeout` | number | `10000` | How long to wait, in ms, for the TWD sidebar to appear once the page has loaded |
 | `navigationTimeout` | number | `30000` | Upper limit in ms for the page load itself, and for each reload under `--repeat`. It is a ceiling, not a wait: a page that loads in 2s still takes 2s. Raise it (e.g. `90000`) when a cold dev server on a slow CI runner needs longer; `0` means no timeout |
 | `warmup` | boolean | `false` | Load the app's lazy screens before the tests, so a cold dev server compiles them then and not during the first test that visits each one. Needs the `twd()` Vite plugin from twd-js 1.15.0 or newer. See [docs/warmup.md](docs/warmup.md) |
@@ -258,6 +259,18 @@ appeared, and `Tests` is the rest. In `run.json` they are `run.appReadyMs` and
 `run.testsMs`, next to `run.durationMs`. A merged sharded report keeps the first
 per shard, under `shards[].appReadyMs`, and shows only the total duration. Under
 `--repeat` it includes every reload.
+
+When [`webServer`](#starting-the-dev-server) started the server, its start time
+has its own line, because it happens before `Duration` begins:
+
+```
+  Dev server start: 8.2s (not in Duration)
+  Duration: 41.7s
+```
+
+It is `run.webServerMs` in `run.json` (per shard in a merged report). Moving the
+start into `twd-cli run` makes that CI step longer by about this much, and
+removes it from the step that did it before.
 
 Each test row in `run.json` also has `durationMs`, the time that test took with
 its hooks and every attempt, and `index.html` shows it in the all-tests list.
@@ -367,6 +380,30 @@ Full explanations, including why `postRoll` is on by default and the measured fr
 
 ## CI/CD Integration
 
+### Starting the dev server
+
+Add `webServer` to `twd.config.json` and `twd-cli run` starts the dev server itself, so the same command works in CI, on your machine and for an AI agent:
+
+```json
+{
+  "url": "http://localhost:5173",
+  "webServer": { "command": "npm run dev" }
+}
+```
+
+If `url` already answers, that server is used and left running. Otherwise `command` is started, and stopped when the run ends, also on failure or Ctrl+C.
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `command` | required | Shell command that starts the server, run in the current directory. Binaries in `node_modules/.bin` are found, as in an npm script. It has to keep running, not go to the background |
+| `timeout` | `60000` | How long to wait, in ms, for `url` to answer |
+
+If the command stops early or `url` never answers, the run exits 1 and prints the last lines of the server's output. With Vite, add `--strictPort` so a busy port is an error instead of a move to another port.
+
+The command gets the environment of `twd-cli run`. If CI used to start the server with a script that sets variables, such as `VITE_COVERAGE=true`, set them on the test step or coverage can change without an error.
+
+The workflows below rely on this key. Without it, start the server in a step before the tests.
+
 ### Using the GitHub Action (recommended)
 
 The easiest way to run TWD tests in CI. Handles Puppeteer caching, Chrome installation, and optional contract report posting in a single step:
@@ -400,11 +437,6 @@ jobs:
 
       - name: Install mock service worker
         run: npx twd-js init public --save
-
-      - name: Start dev server
-        run: |
-          nohup npm run dev > /dev/null 2>&1 &
-          npx wait-on http://localhost:5173
 
       - name: Run TWD tests
         uses: BRIKEV/twd-cli/.github/actions/run@main
@@ -550,11 +582,6 @@ jobs:
       - name: Install mock service worker
         run: npx twd-js init public --save
 
-      - name: Start dev server
-        run: |
-          nohup npm run dev > /dev/null 2>&1 &
-          npx wait-on http://localhost:5173
-
       - name: Cache Puppeteer browsers
         uses: actions/cache@v4
         with:
@@ -668,7 +695,7 @@ These work, but their behaviour may still change between minor versions.
 ## Requirements
 
 - Node.js >= 20.19.x
-- A running development server with TWD tests
+- A development server with TWD tests, already running or started by [`webServer`](#starting-the-dev-server)
 - ffmpeg **8 or newer**, only for `--record`. Install with `brew install ffmpeg`
   (macOS), `sudo apt-get install ffmpeg` (Linux), or `winget install ffmpeg`
   (Windows). Set `record.ffmpegPath` if it is not on your `PATH`.

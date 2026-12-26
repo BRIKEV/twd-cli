@@ -75,6 +75,14 @@ The numeric guards on the two recording flags differ **on purpose**, so do not h
 - **`warmupMs` travels exactly like `appReadyMs`**: on the shard entry, copied to `run.warmupMs` for a single-shard report only, and `run.testsMs` is `durationMs - appReadyMs - warmupMs`. The console line gains `| Warm-up: Xs |` and the renderers a column, only when the run warmed up, so a run without it prints what it always has.
 - It runs after the first `#twd-sidebar-root` wait and before the recording framing and the test enumeration, since a reload mints new test ids.
 
+**`src/webServer.js`**: `webServer: { command, timeout }` starts the dev server when `url` does not answer. `runTests` validates it next to `cpuThrottle`, starts it right before `puppeteer.launch` and stops it in its `finally`. Load-bearing details:
+
+- **Its signal handlers must be registered before the browser launches.** The server runs in its own process group, so Ctrl+C never reaches it, and puppeteer answers SIGINT with `process.exit(130)`, which skips the `finally`. The `exit` listener is what kills the group then.
+- **A server that was already up is never stopped**, and no signal handler is registered for it.
+- **`stop()` waits for the child's `close`, not `exit`**: `exit` is only the shell, `close` means every process holding the output pipes is gone.
+- **`node_modules/.bin` of the current folder and its parents is put first in the command's `PATH`**, as npm does for scripts. The composite actions run the twd-cli binary directly, so without it a bare `vite` works under `npx` and fails in CI.
+- **`webServerMs` is never part of `durationMs` or `testsMs`**: `Duration` starts at the navigation, as it always has, so adding the key must not look like slower tests. It is stored per shard and copied to the run header for a single-shard report only, and is absent when the server was already up.
+
 **`src/memory.js`**: `--memory` (beta). One source for every number, `performance.memory.usedJSHeapSize`, with `--enable-precise-memory-info` appended to `puppeteerArgs` only under the flag. Load-bearing details:
 
 - **The default run is untouched.** The chunk `page.evaluate` gets its third argument (`sampleHeap`) only under `--memory`, so a normal call keeps its exact shape, and no CDP session is opened.
@@ -142,7 +150,7 @@ These are load-bearing and easy to undo by accident:
 
 `.github/actions/run` and `.github/actions/record` are siblings and should stay
 shaped alike. Both assume the app is **already served** at the url in
-`twd.config.json` — starting a dev server belongs to the caller's workflow, not
+`twd.config.json`, or that its `webServer` key starts it — starting a dev server belongs to the caller's workflow, not
 to the action.
 
 `run`'s `report-dir` input defaults to **empty**, not `.twd/report`: a non-empty
@@ -189,7 +197,7 @@ running with `if-no-files-found: error`.
 
 Tests are in `tests/` and use vitest, one file per `src/` module. The suite mocks `fs` to test config loading and mocks Puppeteer to test the run flow. Coverage is configured for `src/**/*.js` only.
 
-No test may require a real ffmpeg binary or a real browser: `node:child_process` and `page.screencast` are always mocked. The one file that spawns a real process is `tests/cli.test.js`, which runs `bin/twd-cli.js` under `node` with `execFile` to assert exit code and stream for real — the `run --help` bug was invisible to every unit in isolation. Every case in it returns before the dynamic import of `src/index.js`, so no browser is involved, and a regression to running the suite fails on exit code alone because there is no dev server. `tests/runTests.test.js` mocks the two ffmpeg-spawning helpers but deliberately runs the **real** `watchRecorder` / `stopRecording`, because the hang they prevent only appears in the wiring — its recorder stand-ins are real `EventEmitter`s for that reason, since production is handed a `PassThrough`. Note that `vi.mock('fs')` auto-mocks `fs.statSync` to return `undefined`, so anything reading a `Stats` has to tolerate that.
+No test may require a real ffmpeg binary or a real browser: `node:child_process` and `page.screencast` are always mocked. `tests/webServer.test.js` starts tiny `node -e` HTTP servers, because process groups and signals cannot be mocked usefully. The other file that spawns a real process is `tests/cli.test.js`, which runs `bin/twd-cli.js` under `node` with `execFile` to assert exit code and stream for real — the `run --help` bug was invisible to every unit in isolation. Every case in it returns before the dynamic import of `src/index.js`, so no browser is involved, and a regression to running the suite fails on exit code alone because there is no dev server. `tests/runTests.test.js` mocks the two ffmpeg-spawning helpers but deliberately runs the **real** `watchRecorder` / `stopRecording`, because the hang they prevent only appears in the wiring — its recorder stand-ins are real `EventEmitter`s for that reason, since production is handed a `PassThrough`. Note that `vi.mock('fs')` auto-mocks `fs.statSync` to return `undefined`, so anything reading a `Stats` has to tolerate that.
 
 `tests/reportFixtures.js` is the shared builder for a `run.json`-shaped report object, so every test that needs one (renderers, `needsAttention`, merge, the report command) builds it from the same shape instead of hand-rolling a fixture that drifts from the real schema. `tests/reportFolder.test.js` uses a real temporary directory rather than the mocked `fs`, because `cleanReportDir`'s "never delete what it does not own" guarantee is exactly the kind of thing a mock cannot catch getting wrong.
 

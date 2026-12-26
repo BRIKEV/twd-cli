@@ -100,3 +100,38 @@ describe('isProtocolTimeout', () => {
     expect(isProtocolTimeout(null)).toBe(false);
   });
 });
+
+describe('explainError with webServer', () => {
+  const serverError = (fields) => Object.assign(new Error('x'), { name: 'WebServerError', output: [], ...fields });
+
+  it('suggests webServer when nothing answers and it is not set', () => {
+    const err = new Error('net::ERR_CONNECTION_REFUSED at http://localhost:5173');
+    expect(explainError(err, config)).toContain('"webServer": { "command": "npm run dev" }');
+    expect(explainError(err, { ...config, webServer: { command: 'x' } })).not.toContain('"webServer"');
+  });
+
+  it('shows what the command wrote before it exited', () => {
+    const msg = explainError(serverError({ reason: 'exit', exitCode: 1, output: ['Port 5173 is in use'] }), config);
+    expect(msg).toContain('  Port 5173 is in use');
+  });
+
+  it('says so when the command wrote nothing', () => {
+    expect(explainError(serverError({ reason: 'exit', exitCode: 1 }), config)).toContain('wrote no output');
+  });
+
+  it('explains that the command must stay running when it exited with 0', () => {
+    expect(explainError(serverError({ reason: 'exit', exitCode: 0 }), config)).toContain('has to keep running');
+    expect(explainError(serverError({ reason: 'exit', exitCode: 1 }), config)).not.toContain('has to keep running');
+  });
+
+  it('hints at another port and at the timeout key when the url never answers', () => {
+    const msg = explainError(serverError({ reason: 'timeout', output: ['Local: http://localhost:5174/'] }), config);
+    expect(msg).toContain('  Local: http://localhost:5174/');
+    expect(msg).toContain('--strictPort');
+    expect(msg).toContain('"webServer.timeout"');
+  });
+
+  it('shows the expected shape for a bad config', () => {
+    expect(explainError(serverError({ reason: 'config' }), config)).toContain('"webServer": { "command": "npm run dev" }');
+  });
+});

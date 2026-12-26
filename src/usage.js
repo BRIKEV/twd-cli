@@ -43,7 +43,8 @@ Usage:
 
 Launches a headless browser against the url in twd.config.json (default
 http://localhost:5173), runs every registered test and exits 1 if any failed.
-The dev server has to be running already.
+The dev server has to be running already, unless "webServer" in twd.config.json
+says how to start it: { "command": "npm run dev" }.
 
 Filtering:
   --test "<name>"        Run only tests whose "suite > test" path contains

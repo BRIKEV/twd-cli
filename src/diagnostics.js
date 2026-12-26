@@ -8,15 +8,39 @@ export function isProtocolTimeout(error) {
   );
 }
 
+const WEB_SERVER_EXAMPLE = '"webServer": { "command": "npm run dev" }';
+
+function explainWebServerError({ reason, exitCode, output }) {
+  if (reason === 'config') return `Write it as ${WEB_SERVER_EXAMPLE}.`;
+
+  const wrote = output.length > 0
+    ? `Last lines of its output:\n${output.map((line) => `  ${line}`).join('\n')}`
+    : 'The command wrote no output.';
+  if (reason === 'timeout') {
+    return (
+      `${wrote}\n\n` +
+      'If the server came up on another port, free the port or fix "url" in twd.config.json\n' +
+      '(Vite moves to the next free port unless it has --strictPort).\n' +
+      'If it is only slow, raise "webServer.timeout" in twd.config.json.'
+    );
+  }
+  return exitCode === 0
+    ? `${wrote}\n\nThe command has to keep running while the tests run, not start the server in the background.`
+    : wrote;
+}
+
 export function explainError(error, config = {}) {
   if (!error || typeof error.message !== 'string') return null;
   const message = error.message;
+
+  if (error.name === 'WebServerError') return explainWebServerError(error);
 
   const netMatch = message.match(/net::(ERR_[A-Z_]+)/);
   if (netMatch && NET_ERRORS.includes(netMatch[1])) {
     return (
       `Could not reach ${config.url} (${netMatch[1]}).\n` +
-      'Is your dev server running? Start it (e.g. `npm run dev`) or fix "url" in twd.config.json.'
+      'Is your dev server running? Start it (e.g. `npm run dev`) or fix "url" in twd.config.json.' +
+      (config.webServer ? '' : `\nTo let twd-cli start it for you, add ${WEB_SERVER_EXAMPLE} to twd.config.json.`)
     );
   }
 

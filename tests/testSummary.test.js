@@ -69,6 +69,19 @@ describe('formatRunComplete', () => {
     expect(block).toContain('  Duration: 41.7s\n  App ready: 20.3s | Warm-up: 5.0s | Tests: 16.4s');
   });
 
+  it('shows the dev server start above the duration that does not include it', () => {
+    const block = formatRunComplete({
+      testStatus: [{ id: 't1', status: 'pass' }],
+      handlers,
+      durationMs: 41_700,
+      appReadyMs: 20_300,
+      webServerMs: 8_200,
+    });
+    expect(block).toContain(
+      '  Dev server start: 8.2s (not in Duration)\n  Duration: 41.7s\n  App ready: 20.3s | Tests: 21.4s'
+    );
+  });
+
   it('leaves the split out of a merged block', () => {
     const block = formatRunComplete({
       testStatus: [{ id: 't1', status: 'pass' }],
