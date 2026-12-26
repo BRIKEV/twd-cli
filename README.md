@@ -400,6 +400,8 @@ If `url` already answers, that server is used and left running. Otherwise `comma
 
 If the command stops early or `url` never answers, the run exits 1 and prints the last lines of the server's output. With Vite, add `--strictPort` so a busy port is an error instead of a move to another port.
 
+The command gets the environment of `twd-cli run`. If CI used to start the server with a script that sets variables, such as `VITE_COVERAGE=true`, set them on the test step or coverage can change without an error.
+
 The workflows below rely on this key. Without it, start the server in a step before the tests.
 
 ### Using the GitHub Action (recommended)
