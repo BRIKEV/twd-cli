@@ -29,12 +29,12 @@ describe("runUsage", () => {
     expect(runUsage()).toMatch(/--flag=value/);
   });
 
-  it("documents --repeat as a positive integer that cannot combine with record or shard", () => {
-    const text = runUsage();
-    expect(text).toContain('--repeat <n>');
-    expect(text).toMatch(/positive integer/);
-    expect(text).toMatch(/--record/);
-    expect(text).toMatch(/--shard/);
+  it("keeps run --help within 35 lines", () => {
+    expect(runUsage().split("\n").length).toBeLessThanOrEqual(35);
+  });
+
+  it("describes --repeat and flaky tests on one line", () => {
+    expect(runUsage()).toMatch(/^  --repeat <n> +Run the selected tests <n> times and report the flaky ones$/m);
   });
 
   it("does not describe merge", () => {

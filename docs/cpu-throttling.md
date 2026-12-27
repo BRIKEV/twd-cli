@@ -36,6 +36,10 @@ Notes:
   A test that passed 8 of those 10 rounds is listed under `Flaky` with
   `(8/10 passed)`. The run exits 1 if any round failed. While repeating,
   `--repeat` skips coverage, contracts and layout snapshots.
+  Use a positive integer for the number of rounds. You cannot combine
+  `--repeat` with `--record`, `--shard`, `--update-snapshots` or `--ci`.
+  The console totals and `maxFailures` count each test once, even if it
+  fails in several rounds.
 - **Retries are off while `--repeat` is running.** The default `retryCount`
   of `2` gives a failed test a second attempt, and a flake that passes on
   the second attempt is exactly what you are looking for, so `--repeat`

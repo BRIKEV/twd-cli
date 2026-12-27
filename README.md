@@ -306,6 +306,7 @@ npx twd-cli run --no-report                # skip it for this run
 ```
 
 Add `.twd/` to your project's `.gitignore`. The folder is rewritten on every run.
+With `--no-report`, any previous report stays in place.
 
 ## Recording
 
@@ -344,6 +345,9 @@ The recording viewport is **1280x1600** by default, deliberately taller than a s
 ### Recording Options
 
 Flags: `--record`, `--record-dir <path>`, `--record-speed <n>`, `--record-pace <ms>`. Everything else lives under `record` in `twd.config.json`.
+
+The directory, speed and pace flags only configure the recording. To start
+recording, use `--record` or set `"record": { "enabled": true }` in `twd.config.json`.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
