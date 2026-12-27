@@ -70,6 +70,59 @@ describe('formatFailureDiagnostics', () => {
     expect(lines.some((l) => l.includes('more'))).toBe(false);
   });
 
+  it('warns when one missed rule was registered before the worker controlled the page', () => {
+    expect(formatFailureDiagnostics({
+      serviceWorker: 'uncontrolled',
+      mockRules: {
+        registered: 1,
+        triggered: 0,
+        untriggered: ['getMe'],
+        uncontrolled: ['getMe'],
+      },
+    })).toEqual([
+      'worker      no service worker controlling the page',
+      'mock rules  0/1 triggered — getMe never requested',
+      '            ⚠ getMe was registered before the service worker controlled the page',
+    ]);
+  });
+
+  it('counts several missed rules registered before worker control', () => {
+    expect(formatFailureDiagnostics({
+      serviceWorker: 'uncontrolled',
+      mockRules: {
+        registered: 3,
+        triggered: 0,
+        untriggered: ['getMe', 'getOrders', 'getCatalog'],
+        uncontrolled: ['getMe', 'getOrders', 'getCatalog'],
+      },
+    })).toEqual([
+      'worker      no service worker controlling the page',
+      'mock rules  0/3 triggered — 3 never requested',
+      '            ✗ getMe',
+      '            ✗ getOrders',
+      '            ✗ getCatalog',
+      '            ⚠ 3 were registered before the service worker controlled the page',
+    ]);
+  });
+
+  it('reports an unsupported worker only when mock rules exist', () => {
+    expect(formatFailureDiagnostics({
+      serviceWorker: 'unsupported',
+      mockRules: { registered: 1, triggered: 0, untriggered: ['getMe'] },
+    })).toEqual([
+      'worker      no service worker controlling the page',
+      'mock rules  0/1 triggered — getMe never requested',
+    ]);
+    expect(formatFailureDiagnostics({ serviceWorker: 'unsupported' })).toEqual([]);
+  });
+
+  it('does not add a worker row when the page is controlled', () => {
+    expect(formatFailureDiagnostics({
+      serviceWorker: 'controlled',
+      mockRules: { registered: 1, triggered: 0, untriggered: ['getMe'], uncontrolled: [] },
+    })).toEqual(['mock rules  0/1 triggered — getMe never requested']);
+  });
+
   // A snapshot from a future twd-js that stops sending the array must not throw
   // in the middle of reporting a failure.
   it('tolerates a missing untriggered array', () => {
