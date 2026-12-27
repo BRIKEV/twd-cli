@@ -30,20 +30,41 @@ export function formatFailureDiagnostics(diagnostics) {
   // "this test mocks nothing" is not a diagnostic, it is the default.
   if (!mockRules) return [];
 
+  const lines = [];
+  if (
+    diagnostics.serviceWorker === 'uncontrolled' ||
+    diagnostics.serviceWorker === 'unsupported'
+  ) {
+    lines.push('worker      no service worker controlling the page');
+  }
+
   const { registered, triggered } = mockRules;
   const untriggered = mockRules.untriggered ?? [];
+  const uncontrolled = mockRules.uncontrolled ?? [];
   const summary = `${triggered}/${registered} triggered`;
 
-  if (untriggered.length === 0) return [`mock rules  ${summary}`];
-  if (untriggered.length === 1) {
-    return [`mock rules  ${summary} — ${untriggered[0]} never requested`];
+  if (untriggered.length === 0) {
+    lines.push(`mock rules  ${summary}`);
+  } else if (untriggered.length === 1) {
+    lines.push(`mock rules  ${summary} — ${untriggered[0]} never requested`);
+  } else {
+    lines.push(`mock rules  ${summary} — ${untriggered.length} never requested`);
+    for (const alias of untriggered.slice(0, LIST_CAP)) {
+      lines.push(`${CONTINUATION}✗ ${alias}`);
+    }
+    const rest = untriggered.length - LIST_CAP;
+    if (rest > 0) lines.push(`${CONTINUATION}+${rest} more`);
   }
 
-  const lines = [`mock rules  ${summary} — ${untriggered.length} never requested`];
-  for (const alias of untriggered.slice(0, LIST_CAP)) {
-    lines.push(`${CONTINUATION}✗ ${alias}`);
+  if (uncontrolled.length === 1) {
+    lines.push(
+      `${CONTINUATION}⚠ ${uncontrolled[0]} was registered before the service worker controlled the page`,
+    );
+  } else if (uncontrolled.length > 1) {
+    lines.push(
+      `${CONTINUATION}⚠ ${uncontrolled.length} were registered before the service worker controlled the page`,
+    );
   }
-  const rest = untriggered.length - LIST_CAP;
-  if (rest > 0) lines.push(`${CONTINUATION}+${rest} more`);
+
   return lines;
 }
