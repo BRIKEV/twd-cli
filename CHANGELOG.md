@@ -1,3 +1,13 @@
+## <small>1.17.0 (2026-12-27)</small>
+
+* feat(diagnostics): a failed test says when its mocks were registered before the service worker controlled the page, and when no service worker controls the page at the moment of the failure. Before, the output only said `getMe never requested`, which points at the app instead of the startup. Thanks @Lazorisnotgood (#101, #102)
+* note: the new rows need `twd-js` 1.18.0 or newer. With an older one the output is what it was
+
+Only the output of failed tests that use mocks changes. Nothing waits or
+retries, and nothing new is printed when the worker is fine.
+
+The action's `cli-version` default moves to 1.17.0.
+
 ## <small>1.16.1 (2026-12-27)</small>
 
 * feat(run): `run --help` is short: one line per option, 28 lines instead of 85. The rules and caveats are in the README and `docs/`, which gained the few that only the help had. Thanks @tahaakkbar (#98, #99)
