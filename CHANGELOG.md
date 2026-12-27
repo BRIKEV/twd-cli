@@ -1,3 +1,12 @@
+## <small>1.16.1 (2026-12-27)</small>
+
+* feat(run): `run --help` is short: one line per option, 28 lines instead of 85. The rules and caveats are in the README and `docs/`, which gained the few that only the help had. Thanks @tahaakkbar (#98, #99)
+* chore(deps): puppeteer 26.2.0 to 26.3.0 (#96)
+
+Only the help text changes: options and runs behave as before.
+
+The action's `cli-version` default moves to 1.16.1.
+
 ## <small>1.16.0 (2026-12-26)</small>
 
 * feat(run): `"webServer": { "command": "npm run dev" }` in `twd.config.json` starts the dev server when `url` does not answer, waits for it, and stops it when the run ends, also on failure or Ctrl+C. A server that is already up is used and left running. `timeout` (default `60000` ms) limits the wait. The same command now works on a laptop, in CI and for an AI agent, with no step to start and poll the server (#93, #94)
