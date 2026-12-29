@@ -123,6 +123,9 @@ jobs:
   e2e-run-action:
     name: run action (twd-cli in ${{ matrix.location }})
     runs-on: ubuntu-latest
+    # Runs the code of the PR and never comments, so read is enough.
+    permissions:
+      contents: read
 
     strategy:
       fail-fast: false
