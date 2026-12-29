@@ -45,27 +45,43 @@ runs:
         restore-keys: |
           ${{ runner.os }}-puppeteer-
 
-    - name: Install Chrome for Puppeteer
+    - name: Resolve TWD and Puppeteer CLIs
+      id: cli
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: |
-        # Use the puppeteer twd-cli depends on, so Chrome matches the version it
-        # expects. Resolved from twd-cli's own folder because pnpm does not
-        # expose transitive dependencies at the project root, and run with
-        # node instead of npx, which refuses projects whose devEngines name
-        # another package manager.
-        if [ ! -e node_modules/twd-cli ]; then
-          echo "::error::twd-cli is not installed. Add it to devDependencies and install dependencies before this action."
-          exit 1
-        fi
-        PUPPETEER_CLI=$(node -e "
-          const fs = require('fs');
-          const path = require('path');
-          const cli = fs.realpathSync('node_modules/twd-cli');
-          const pkg = require.resolve('puppeteer/package.json', { paths: [cli] });
+        # npm can hoist twd-cli to a workspace root. Start the Puppeteer lookup
+        # at twd-cli's real directory so pnpm finds its own dependency.
+        node <<'NODE' >> "$GITHUB_OUTPUT"
+        const fs = require('fs');
+        const path = require('path');
+
+        function resolveCli(name, from) {
+          const pkg = fs.realpathSync(require.resolve(name + '/package.json', { paths: [from] }));
+          const dir = path.dirname(pkg);
           const { bin } = require(pkg);
-          console.log(path.join(path.dirname(pkg), typeof bin === 'string' ? bin : bin.puppeteer));
-        ")
+          return { dir, file: path.join(dir, typeof bin === 'string' ? bin : bin[name]) };
+        }
+
+        let twd;
+        try {
+          twd = resolveCli('twd-cli', process.cwd());
+        } catch (error) {
+          if (error.code !== 'MODULE_NOT_FOUND') throw error;
+          console.error('::error::twd-cli is not installed. Add it to devDependencies and install dependencies before this action.');
+          process.exit(1);
+        }
+        const puppeteer = resolveCli('puppeteer', twd.dir);
+        console.log('twd=' + twd.file);
+        console.log('puppeteer=' + puppeteer.file);
+        NODE
+
+    - name: Install Chrome for Puppeteer
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        PUPPETEER_CLI: ${{ steps.cli.outputs.puppeteer }}
+      run: |
         node "$PUPPETEER_CLI" browsers install chrome
 
     - name: Resolve shard
@@ -126,6 +142,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
+        TWD_CLI: ${{ steps.cli.outputs.twd }}
         SHARD: ${{ inputs.shard }}
         REPORT_DIR_INPUT: ${{ inputs.report-dir }}
       run: |
@@ -135,19 +152,19 @@ runs:
         args=(run)
         [ -n "$SHARD" ] && args+=(--shard "$SHARD")
         [ -n "$REPORT_DIR_INPUT" ] && args+=(--report-dir "$REPORT_DIR_INPUT")
-        # The installed binary, not npx: npx refuses projects whose devEngines
-        # name another package manager, and every package manager links it here.
-        ./node_modules/.bin/twd-cli "${args[@]}"
+        # npx refuses projects whose devEngines name another package manager.
+        node "$TWD_CLI" "${args[@]}"
 
     - name: Write job summary
       # The merge job writes the summary for a sharded run.
-      if: always() && inputs.shard == ''
+      if: always() && inputs.shard == '' && steps.cli.outputs.twd != ''
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
+        TWD_CLI: ${{ steps.cli.outputs.twd }}
         REPORT_DIR: ${{ steps.resolve.outputs.dir }}
       run: |
-        ./node_modules/.bin/twd-cli report "$REPORT_DIR" --format markdown >> "$GITHUB_STEP_SUMMARY" \
+        node "$TWD_CLI" report "$REPORT_DIR" --format markdown >> "$GITHUB_STEP_SUMMARY" \
           || echo "::warning::No TWD report to summarise in $REPORT_DIR"
 
     - name: Upload report
