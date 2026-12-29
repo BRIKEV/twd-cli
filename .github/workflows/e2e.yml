@@ -118,6 +118,66 @@ jobs:
           echo "[View full report →](${RUN_URL})" >> "$REPORT_PATH"
           gh pr comment "${PR_NUMBER}" --body-file "$REPORT_PATH"
 
+  # The other jobs call bin/twd-cli.js directly, so this is the only one that
+  # runs the published action, from this checkout.
+  e2e-run-action:
+    name: run action (twd-cli in ${{ matrix.location }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - location: working-directory
+            install-dir: test-example-app
+          # npm workspaces install it here
+          - location: parent folder
+            install-dir: .
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install CLI dependencies
+        run: npm ci
+
+      - name: Install test-example-app dependencies
+        working-directory: test-example-app
+        run: npm install
+
+      - name: Install mock service worker
+        working-directory: test-example-app
+        run: npx twd-js init public --save
+
+      - name: Link this checkout as the installed twd-cli
+        env:
+          INSTALL_DIR: ${{ matrix.install-dir }}
+        run: |
+          mkdir -p "$INSTALL_DIR/node_modules/.bin"
+          ln -s "$GITHUB_WORKSPACE" "$INSTALL_DIR/node_modules/twd-cli"
+          ln -s ../twd-cli/bin/twd-cli.js "$INSTALL_DIR/node_modules/.bin/twd-cli"
+
+      - name: Start dev server
+        working-directory: test-example-app
+        run: |
+          nohup npx vite --host > vite.log 2>&1 &
+          npx wait-on http://localhost:5173 --timeout 30000
+
+      - name: Run TWD tests with the action
+        uses: ./.github/actions/run
+        with:
+          working-directory: test-example-app
+          upload-report: 'false'
+
+      - name: Verify the run report
+        run: test -s test-example-app/.twd/report/run.json
+
   e2e-sharded:
     runs-on: ubuntu-latest
 
